@@ -44,7 +44,8 @@ src/game/      logique pure (aucun réseau) — portable vers un autre serveur o
 src/room.ts    Durable Object = une salle : relie les WebSockets à la logique
 src/worker.ts  routes /api/new et /ws/:code, sert le dossier public/
 public/        tv.html (écran télé), index.html (manette), render.js (carte, lumières)
-  dessin.js    personnages, tableaux et couverture, en SVG
+  images.js    chargement des images, uniforme des gardes repeint à la couleur du joueur
+  images/      personnages (profil, face, dos), œuvres, objets, textures et fonds
   fonts/       Rakkas et Patrick Hand (licence SIL OFL)
   synth.js     tous les bruitages et la musique, fabriqués par le navigateur (aucun fichier audio)
   tv-sounds.js quels sons la télé joue, selon ce qu'elle affiche
@@ -59,8 +60,9 @@ Réglages (vitesses, durées, portées) : objet `CONFIG` au début de `src/game/
 
 ## Style visuel
 
-Vieux musée d'art français en « ligne claire » : contour d'encre régulier, couleurs en aplat, textes dans des cartouches.
-Les personnages et les tableaux sont originaux. Le décor (parquets, marbre, papiers peints, fenêtres) est généré
+Vieux musée d'art français, la nuit, en bande dessinée franco-belge. Les images de `public/images/` viennent de Midjourney,
+puis ont été découpées et mises à la même taille et aux mêmes couleurs. Les textes sont dans des cartouches.
+Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clair de lune) est assemblé
 à partir du plan de la carte : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
 
 ## Sons et musique

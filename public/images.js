@@ -14,11 +14,12 @@ export function image(nom) {
   return i;
 }
 export const prete = (i) => i.complete && i.naturalWidth > 0;
-/** Le garde, avec l'uniforme noir repeint à la couleur du joueur. */
+/** Le garde (vue : "", "-face" ou "-dos"), avec l'uniforme gris repeint à la couleur du joueur. */
 const uniformes = new Map();
-export function garde(couleur) {
-  if (uniformes.has(couleur)) return uniformes.get(couleur);
-  const i = image("garde");
+export function garde(couleur, vue = "") {
+  const cle = couleur + vue;
+  if (uniformes.has(cle)) return uniformes.get(cle);
+  const i = image(`garde${vue}`);
   if (!prete(i)) return null;
   const c = document.createElement("canvas");
   c.width = i.naturalWidth;
@@ -34,7 +35,7 @@ export function garde(couleur) {
     if (max > 26 && max < 85 && max - min < 26 && d.data[k + 2] >= d.data[k]) for (let j = 0; j < 3; j++) d.data[k + j] = Math.min(255, (cible[j] * max) / 50);
   }
   g.putImageData(d, 0, 0);
-  uniformes.set(couleur, c);
+  uniformes.set(cle, c);
   return c;
 }
 
@@ -43,13 +44,14 @@ export const figurine = (qui, couleur = "") => `<img class="figurine" alt="" dat
 
 const adresses = new Map(); // couleur → image repeinte
 export async function habiller(racine) {
-  await image("garde").decode().catch(() => {});
+  await Promise.all(["garde", "garde-face"].map((n) => image(n).decode().catch(() => {})));
   for (const el of racine.querySelectorAll("img[data-qui]")) {
     const { qui, couleur } = el.dataset;
     if (!couleur) el.src = `/images/${qui}.webp`;
     else {
-      if (!adresses.has(couleur)) adresses.set(couleur, garde(couleur)?.toDataURL() ?? "/images/garde.webp");
-      el.src = adresses.get(couleur);
+      const vue = qui.slice("garde".length), cle = couleur + vue;
+      if (!adresses.has(cle)) adresses.set(cle, garde(couleur, vue)?.toDataURL() ?? `/images/${qui}.webp`);
+      el.src = adresses.get(cle);
     }
   }
 }

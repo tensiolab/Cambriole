@@ -21,21 +21,18 @@ const TOILES = [
   [0.208, 0.244, 0.578, 0.53],
 ];
 const NB_TABLEAUX = TOILES.length;
-const PARQUET = 4; // cases couvertes par la texture
+const PARQUET = 4; // cases couvertes par la texture du parquet et par celle du marbre
 
-// Murs de chaque salle, à tour de rôle : [mur, moulure claire, moulure sombre]
-const SALLES = [
-  ["#6f9db1", "#93bccb", "#4b7488"],
-  ["#8c7f97", "#ab9fb5", "#645872"],
-  ["#7f9a82", "#a0b8a2", "#5a735d"],
-  ["#a5806a", "#c4a08a", "#7a5a48"],
-];
+// Teinte posée sur les boiseries de chaque salle, à tour de rôle
+const SALLES = ["#ffffff", "#f3cfc4", "#dcecc8", "#f7dba6"];
+const PANNEAU = 432 / 232; // proportions de la texture de mur
 
 // ---------- Images ----------
 
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
-const DECOR = ["parquet", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-for (const n of [...DECOR, ...OBJETS.map((o) => `objet-${o}`), "garde", "voleur"]) image(n);
+const VUES = ["", "-face", "-dos"];
+const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
+for (const n of [...DECOR, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
 const reduites = new Map();
@@ -112,7 +109,7 @@ function peindre(map, s, trait, nuit) {
   g.setTransform(s, 0, 0, s, MARGE * s, MARGE * s);
   g.imageSmoothingQuality = "high";
   g.lineCap = g.lineJoin = "round";
-  const { id } = reperer(map);
+  const { id, hall } = reperer(map);
   const salle = (x, y) => SALLES[Math.max(0, id[y]?.[x] ?? 0) % SALLES.length];
   const mur = (x, y) => estMur(map, x, y);
   const face = (x, y) => mur(x, y) && y >= 0 && y + 1 < map.h && !mur(x, y + 1);
@@ -144,6 +141,17 @@ function peindre(map, s, trait, nuit) {
   rect(0, 0, map.w, map.h, "#f0c8a4");
   g.globalCompositeOperation = "source-over";
 
+  // Marbre à damier dans la plus grande salle
+  if (prete(image("marbre"))) {
+    const t = reduite("marbre", image("marbre"), Math.round(PARQUET * s), 0), m = t.marge;
+    g.save();
+    g.beginPath();
+    cases((x, y) => id[y][x] === hall && g.rect(x, y, 1, 1));
+    g.clip();
+    for (let y = 0; y < map.h; y += PARQUET) for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET, PARQUET);
+    g.restore();
+  }
+
   // Ombres franches portées par les murs, vers la droite et vers le bas
   g.fillStyle = "rgba(14,10,24,0.5)";
   g.beginPath();
@@ -160,21 +168,29 @@ function peindre(map, s, trait, nuit) {
   // Dessus des murs, presque noir
   cases((x, y) => mur(x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
 
-  // Faces des murs : boiseries à moulures
-  cases((x, y) => {
-    if (!face(x, y)) return;
-    const [m, clair, sombre] = salle(x, y + 1);
-    const h = y + 1 - FACE;
-    rect(x, h, 1.02, FACE, m);
-    rect(x, h, 1.02, 0.07, clair);
-    rect(x, y + 0.9, 1.02, 0.1, sombre);
-    ligne([[x, h + 0.07], [x + 1, h + 0.07]], trait * 0.5);
-    ligne([[x, y + 0.9], [x + 1, y + 0.9]], trait * 0.6);
-    // Panneau
-    g.strokeStyle = sombre;
-    g.lineWidth = trait * 0.7;
-    g.strokeRect(x + 0.1, h + 0.14, 0.8, FACE - 0.32);
-  });
+  // Faces des murs : boiseries à moulures, d'un seul tenant sur chaque pan
+  const boiserie = image("mur");
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      if (!face(x, y)) continue;
+      const x0 = x;
+      while (x + 1 < map.w && face(x + 1, y)) x++;
+      const l = x - x0 + 1, h = y + 1 - FACE;
+      g.save();
+      g.beginPath();
+      g.rect(x0, h, l, FACE);
+      g.clip();
+      rect(x0, h, l, FACE, "#7d95a5");
+      if (prete(boiserie)) {
+        const t = reduite("mur", boiserie, Math.round(FACE * s), 0), m = t.marge;
+        const n = Math.max(1, Math.round(l / (FACE * PANNEAU))), w = l / n;
+        for (let k = 0; k < n; k++) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x0 + k * w, h, w, FACE);
+      }
+      g.globalCompositeOperation = "multiply";
+      for (let k = x0; k <= x; k++) rect(k, h, 1.02, FACE, salle(k, y + 1));
+      g.restore();
+    }
+  }
   // Tableaux décoratifs, fenêtres, puis ombre sur la boiserie à droite des angles
   cases((x, y) => {
     if (!face(x, y)) return;
@@ -187,7 +203,7 @@ function peindre(map, s, trait, nuit) {
       g.strokeRect(x + 0.08, h + 0.02, 1.84, FACE - 0.1);
       for (let k = 1; k < 6; k++) ligne([[x + 0.08 + k * 0.307, h + 0.02], [x + 0.08 + k * 0.307, y + 0.92]], trait * (k === 3 ? 1.4 : 0.5));
       ligne([[x + 0.08, h + 0.34], [x + 1.92, h + 0.34]], trait * 0.5);
-    } else if ((x * 7 + y * 5) % 4 === 0 && !(y === 0 && x % 6 === 3)) {
+    } else if ((x * 7 + y * 5) % 8 === 0 && !(y === 0 && x % 6 === 3)) {
       const i = image(`oeuvre-${1 + (((x >> 2) * 5 + y * 3) % NB_TABLEAUX)}`);
       if (prete(i)) {
         const ph = FACE * 0.72, r = reduite(i.src, i, Math.round(ph * s), 0);
@@ -503,11 +519,14 @@ export function createRenderer(canvas) {
       } });
     });
 
-    /** nez : côté vers lequel l'image d'origine regarde. */
-    const personnage = (p, fx, cle, img, nez, halo) => {
-      if (fx > 0.15) p.cote = 1;
-      else if (fx < -0.15) p.cote = -1;
-      const cote = p.cote ?? nez;
+    /** dessin(vue) : image de profil (vers la droite), de face ou de dos. */
+    const personnage = (p, fx, fy, cle, dessin, halo) => {
+      if (Math.abs(fx) > Math.abs(fy) * 0.3) p.cote = Math.sign(fx);
+      // On garde le profil un peu plus longtemps, pour ne pas clignoter dans les diagonales
+      const seuil = p.vue === "" ? 0.6 : 1;
+      p.vue = Math.abs(fx) > Math.abs(fy) * seuil ? "" : fy < 0 ? "-dos" : "-face";
+      const img = dessin(p.vue);
+      const miroir = p.vue === "" && p.cote === -1;
       const bas = p.y + 0.42;
       const pas = p.bouge ? Math.sin((p.marche * Math.PI) / 0.55) : 0;
       const w = taille * 0.3;
@@ -524,14 +543,14 @@ export function createRenderer(canvas) {
           ctx.stroke();
         }
       }
-      if (img && (img.width || prete(img))) poser(cle, img, p.x, bas - Math.abs(pas) * 0.07, taille, cote !== nez, pas * 0.035, 1.3);
+      if (img && (img.width || prete(img))) poser(cle + p.vue, img, p.x, bas - Math.abs(pas) * 0.07, taille, miroir, pas * 0.035, 1.3);
       return bas - taille;
     };
 
     for (const { g, p } of gardes) {
       const couleur = COLORS[g.color % COLORS.length];
       scene.push({ y: p.y, f() {
-        const haut = personnage(p, g.fx, couleur, garde(couleur), 1, g.id === youId ? "#fff" : null);
+        const haut = personnage(p, g.fx, g.fy, couleur, (v) => garde(couleur, v), g.id === youId ? "#fff" : null);
         if (opts.showNames) noms.push({ nom: g.name, x: p.x, y: Math.max(0.3, haut - 0.12) });
       } });
     }
@@ -540,7 +559,7 @@ export function createRenderer(canvas) {
     if (state?.thief && !rejoue) {
       const p = smooth("thief", state.thief.x, state.thief.y, dt);
       scene.push({ y: p.y, f() {
-        const haut = personnage(p, p.dx ? Math.sign(p.dx) : 0, "voleur", image("voleur"), 1, opts.thiefIsYou ? "#fff" : null);
+        const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
         if (!opts.thiefIsYou) {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
@@ -565,7 +584,7 @@ export function createRenderer(canvas) {
       }
       ctx.setLineDash([]);
       const p = smooth("thief", ...opts.trail[n - 1], dt);
-      scene.push({ y: p.y, f: () => personnage(p, p.dx ? Math.sign(p.dx) : 0, "voleur", image("voleur"), 1, null) });
+      scene.push({ y: p.y, f: () => personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), null) });
     }
 
     scene.sort((a, b) => a.y - b.y).forEach((e) => e.f());
@@ -575,7 +594,10 @@ export function createRenderer(canvas) {
     noms.sort((a, b) => b.y - a.y).forEach((n, i) => {
       n.w = ctx.measureText(n.nom).width + 0.3;
       for (const m of noms.slice(0, i))
-        if (Math.abs(m.x - n.x) < (m.w + n.w) / 2 && Math.abs(m.y - n.y) < 0.6) n.y = m.y - 0.64;
+        if (Math.abs(m.x - n.x) < (m.w + n.w) / 2 && Math.abs(m.y - n.y) < 0.6) {
+          if (m.y - 0.64 >= 0.45) n.y = m.y - 0.64;
+          else [n.x, n.y] = [m.x + (m.w + n.w) / 2 + 0.06, m.y]; // plus de place en haut : à côté
+        }
     });
     for (const n of noms) etiquette(n, trait);
 

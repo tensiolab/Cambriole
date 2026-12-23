@@ -12,9 +12,9 @@
   label { font-size: 1.05rem; }
   a { color: var(--or); }
 
-  #join { background: linear-gradient(rgba(13,13,20,0) 22%, var(--nuit) 56%), url("/images/salle.webp") 38% 0 / auto 62% no-repeat; }
+  #join { background: linear-gradient(rgba(20,20,31,0) 38%, var(--nuit) 56%), url("/images/titre.webp") 57% 0 / auto 58% no-repeat; }
   #join h1 { font-size: 4.4rem; text-align: center; }
-  #join .figurine { flex: 1 1 160px; min-height: 90px; max-height: 420px; width: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(8px 6px 0 rgba(13,13,20,0.55)); }
+  #join .ciel { flex: 1 1 160px; }
   #join p { margin: 6px 0 0; }
   #join button { margin-top: 6px; }
   #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 1.5rem; }
@@ -26,7 +26,7 @@
   #lobby .players { gap: 14px 10px; }
   #lobby .players li { width: calc(25% - 8px); }
   #lobby .players .figurine { height: 104px; }
-  #lobby .players span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  #lobby .players span { max-width: 100%; font-size: 0.9rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
   #lobbyHint { margin: 0; }
   #lobbyResult .result { display: flex; align-items: center; gap: 14px; }
   #lobbyResult .figurine { height: 96px; }
@@ -60,11 +60,11 @@
     #role { width: 100%; }
     #tip { align-self: center; }
     #ptimer { flex: 1; text-align: center; }
-    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: start; background: linear-gradient(90deg, rgba(13,13,20,0) 25%, var(--nuit) 55%), url("/images/salle.webp") 0 50% / auto 130% no-repeat; }
-    #join .figurine { grid-column: 1; grid-row: 2 / 9; height: calc(100vh - 100px); }
-    #join h1 { grid-column: 1; grid-row: 1; font-size: 3.4rem; }
+    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: center; background: linear-gradient(90deg, rgba(20,20,31,0) 30%, var(--nuit) 50%), url("/images/titre.webp") 0 100% / auto 115% no-repeat; background-position-x: 0, -36vw; }
+    #join .ciel { display: none; }
+    #join h1 { position: fixed; left: 3vw; bottom: 3vh; font-size: 3.4rem; }
     #join p { font-size: 0.95rem; }
-    #join > :not(h1):not(.figurine) { grid-column: 2; }
+    #join > :not(h1) { grid-column: 2; }
   }
   #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--orange); opacity: 0; transition: opacity 0.15s; }
   #spotted.on { opacity: 1; }
@@ -74,7 +74,7 @@
   <!-- Rejoindre -->
   <section id="join" class="screen">
     <h1><span class="brand">Cambriole</span></h1>
-    <img class="figurine" src="/images/voleur.webp" alt="Le voleur, masqué, une toile roulée sous le bras">
+    <div class="ciel"></div>
     <label for="codeInput">Code de la salle (affiché à la télé)</label>
     <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
     <label for="nameInput">Ton nom</label>
@@ -179,7 +179,7 @@ function onLobby(m) {
   myColor = m.players.find((p) => p.id === pid)?.color ?? myColor;
   if (endShowing) { pendingLobby = m; return; }
   show("lobby");
-  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${figurine("garde", COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${figurine("garde-face", COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
   habiller($("lobbyPlayers"));
   const isHost = m.hostId === pid;
   $("startBtn").classList.toggle("hidden", !isHost);
