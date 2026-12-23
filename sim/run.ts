@@ -19,6 +19,7 @@ const CASES: [string, Partial<Setup> & { players: number }][] = [2, 3, 4, 5, 6, 
 if (mode !== "court") CASES.push(
   ["4 j., voleur sans pièce", { players: 4, thief: { ...FULL, coin: false } }],
   ["4 j., voleur sans cachette", { players: 4, thief: { ...FULL, hide: false } }],
+  ["4 j., voleur sans matraque", { players: 4, thief: { ...FULL, baton: false } }],
   ["4 j., gardes sans talents", { players: 4, guards: { ...FULL, power: false } }],
   ["4 j., gardes sans fouille", { players: 4, guards: { ...FULL, search: false } }],
   ["5 j., garde corrompu", { players: 5, corrupt: true }],
@@ -48,6 +49,7 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     repéré: avg((r) => r.sightings).toFixed(1),
     pièces: avg((r) => r.coins).toFixed(1),
     cachettes: avg((r) => r.hides).toFixed(1),
+    matraque: avg((r) => r.bonks).toFixed(1),
     "pris au placard": pct((r) => r.foundInCloset),
   };
 }

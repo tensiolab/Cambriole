@@ -51,7 +51,9 @@
   #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
   #actions { flex-wrap: wrap; }
   #actions button { flex: 1 1 42%; font-size: clamp(0.95rem, 4.6vmin, 1.25rem); white-space: nowrap; padding: 13px 4px 11px; position: relative; overflow: hidden; }
+  #actions #coinBtn, #actions #hideBtn, #actions #bonkBtn { flex-basis: 28%; padding-left: 2px; padding-right: 2px; font-size: clamp(0.9rem, 4.2vmin, 1.15rem); }
   #actions button.on { background: var(--creme); }
+  #bonkBtn img { height: 1.5em; margin: -0.35em 4px -0.35em 0; vertical-align: middle; transform: scaleX(-1); }
   #planBtn { position: absolute; right: 8px; bottom: 12px; padding: 7px 10px 5px; font-size: 1rem; background: var(--creme); }
   #lives { position: absolute; left: 8px; top: 6px; font-size: 1rem; white-space: nowrap; color: var(--encre); background: var(--creme); }
   #lives:empty { display: none; }
@@ -64,6 +66,9 @@
   @media (orientation: landscape) {
     #play { grid-template-columns: minmax(0,1fr) 210px; grid-template-rows: auto minmax(0,1fr) auto;
       grid-template-areas: "map top" "map tip" "map actions"; }
+    #actions #coinBtn, #actions #hideBtn, #actions #bonkBtn { flex-basis: 42%; }
+    #actions #stealBtn { flex-basis: 100%; }
+    #bonkBtn img { display: none; }
     #rotate { display: none; }
     #top { flex-wrap: wrap; }
     #role { width: 100%; }
@@ -118,6 +123,7 @@
       <button id="runBtn" class="thiefOnly">Courir</button>
       <button id="coinBtn" class="thiefOnly">Pièce</button>
       <button id="hideBtn" class="thiefOnly">Se cacher</button>
+      <button id="bonkBtn" class="thiefOnly"><img src="/images/objet-matraque.webp" alt=""><span></span></button>
       <button id="flashBtn" class="hidden">Lampe</button>
       <button id="powerBtn" class="guardOnly"></button>
       <button id="searchBtn" class="guardOnly">Fouiller un placard</button>
@@ -252,12 +258,15 @@ function onState(m) {
     $("coinBtn").textContent = aim === "coin" ? "Annuler" : `Pièce (${you.coins})`;
     $("hideBtn").disabled = !you.canHide && !you.hidden;
     $("hideBtn").textContent = you.hidden ? `Sortir (${you.hideLeft} s)` : "Se cacher";
+    $("bonkBtn").disabled = !you.bonkTarget;
+    $("bonkBtn").lastElementChild.textContent = you.batonCd ? `${you.batonCd} s` : "Matraque";
     $("stealBtn").disabled = !you.canSteal && !you.stealing;
     $("stealBar").style.width = `${Math.round(you.stealProgress * 100)}%`;
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);
   } else {
+    if (you.knocked && !before?.knocked && navigator.vibrate) navigator.vibrate([120, 60, 300]);
     if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
     if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
     $("powerBtn").disabled = you.powerCd > 0 || you.stunned > 0;
@@ -302,11 +311,13 @@ function tipFor(m, you) {
   if (aim) return POWERS[aim].tip;
   if (you.role === "thief") {
     if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
+    if (you.bonkTarget) return "Un garde à portée ! Un coup de matraque l'assomme, mais tout le monde te verra.";
     if (you.spotted) return "Ils te voient ! Cours !";
     if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
     if (you.accomplice) return `Ton complice secret : ${you.accomplice}.`;
     return `Vole ${m.artsNeeded} œuvres, puis fuis.`;
   }
+  if (you.knocked) return `BONK ! Le voleur t'a assommé. Tu te réveilles dans ${you.stunned} s.`;
   if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
   if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
   if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
@@ -366,6 +377,7 @@ for (const ev of ["pointerup", "pointercancel"]) pmap.addEventListener(ev, (e) =
 $("runBtn").onclick = () => conn.send({ t: "run", on: !running });
 $("coinBtn").onclick = () => { aim = aim ? null : "coin"; };
 $("hideBtn").onclick = () => conn.send({ t: "hide" });
+$("bonkBtn").onclick = () => conn.send({ t: "bonk" });
 $("searchBtn").onclick = () => conn.send({ t: "searchStart" });
 $("powerBtn").onclick = () => {
   const power = state?.you?.power;

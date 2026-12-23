@@ -41,7 +41,7 @@ export const POWERS = {
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
 const VUES = ["", "-face", "-dos"];
 const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["objet-armoire", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "chien"];
+const ACCESSOIRES = ["objet-armoire", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
 for (const n of [...DECOR, ...ACCESSOIRES, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
@@ -530,7 +530,8 @@ export function createRenderer(canvas) {
     const rejoue = opts.trail && opts.trail.length > 1;
     let sombre = !rejoue; // on compose la pénombre, ou la pleine lumière
     const gardes = (state?.guards ?? []).map((g) => ({ g, p: smooth(g.id, g.x, g.y, dt) }));
-    const lampes = !config || rejoue ? [] : gardes.flatMap(({ g, p }) => [
+    // Un garde étourdi ne voit rien : pas de lumière devant lui
+    const lampes = !config || rejoue ? [] : gardes.flatMap(({ g, p }) => g.stunned ? [] : [
       { g, p, range: config.passiveRange, half: config.passiveHalfAngle, force: 0.55, jaune: 0.06 },
       ...(g.flash ? [{ g, p, range: config.flashRange, half: config.flashHalfAngle, force: 1, jaune: 0.2 }] : []),
     ]);
@@ -655,14 +656,33 @@ export function createRenderer(canvas) {
       return bas - taille;
     };
 
+    /** Garde assis par terre, étoiles autour de la tête. */
+    const assomme = (p, couleur) => {
+      const h = taille * 0.66, bas = p.y + 0.5, img = garde(couleur, "-assomme");
+      ctx.fillStyle = "rgba(8,6,16,0.55)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, bas - 0.06, h * 0.56, h * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (img) poser(couleur + "-assomme", img, p.x, bas, h, false, 0, 1.3, sombre ? eclairage(p) : 0);
+      if (ctx === ecran && prete(image("objet-etoile"))) alertes.push(() => {
+        const etoile = reduite("objet-etoile", image("objet-etoile"), Math.max(4, Math.round(0.15 * taille * s)), 0);
+        const w = etoile.width / s, e = etoile.height / s;
+        for (let i = 0; i < 5; i++) {
+          const a = now / 420 + (i * Math.PI * 2) / 5;
+          ctx.drawImage(etoile, p.x - 0.18 * h + Math.cos(a) * 0.4 * h - w / 2, bas - h * 0.98 + Math.sin(a) * 0.13 * h - e / 2, w, e);
+        }
+      });
+      return bas - h * 1.12;
+    };
+
     for (const { g, p } of gardes) {
       const couleur = COLORS[g.color % COLORS.length];
       scene.push({ y: p.y, f() {
-        const haut = personnage(p, g.fx, g.fy, couleur, (v) => garde(couleur, v), g.id === youId ? "#fff" : null);
+        const haut = g.knocked ? assomme(p, couleur) : personnage(p, g.fx, g.fy, couleur, (v) => garde(couleur, v), g.id === youId ? "#fff" : null);
         if (opts.showNames && ctx === ecran) noms.push({ nom: g.name, talent: POWERS[g.power]?.image, x: p.x, y: Math.max(0.3, haut - 0.12) });
         if (ctx !== ecran) return;
         const k = taille / 2.6;
-        if (g.stunned) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
+        if (g.stunned && !g.knocked) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
         if (g.searching) alertes.push(() => {
           for (const [l, col] of [[0.3, ENCRE], [0.17, "#ffe14d"]]) {
             ctx.strokeStyle = col;
@@ -801,6 +821,8 @@ export function createRenderer(canvas) {
       ctx.setLineDash([]);
     }
     for (const c of state?.searched ?? []) contourTexte("VIDE !", c.x + 0.5, c.y - 0.5, 0.8, "#ffe14d");
+    const victime = state?.guards.find((g) => g.id === state.you?.bonkTarget);
+    if (victime) cible(victime.x, victime.y, now, trait);
     if (opts.aim === "camera") for (const c of map.cameras) cible(c.x + 0.5, c.y + 0.3, now, trait);
     if (opts.aim === "locksmith") for (const d of map.doors) cible(d.x + 0.5, d.y + 0.5, now, trait);
     if (opts.aim === "coin" && state?.thief && config) {
@@ -833,6 +855,17 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = 1;
     }
     alertes.forEach((f) => f());
+
+    // Coup de matraque
+    for (const b of state?.bonks ?? []) {
+      const k = Math.max(1, (24 * dpr) / s) * Math.min(1, 0.4 + b.age * 6), y = Math.max(1.1 * k, b.y - taille * 1.05);
+      const x = Math.min(map.w - 2 * k, Math.max(2 * k, b.x));
+      ctx.globalAlpha = Math.min(1, (1.5 - b.age) * 3);
+      eclat(x, y, 2 * k, 1.05 * k, "#ff5a4a", trait * 1.5);
+      if (prete(image("objet-matraque"))) poser("objet-matraque", image("objet-matraque"), x + 1.5 * k, y + 0.2 * k, 1.5 * k, true, Math.max(0, 0.5 - b.age * 4), 1);
+      contourTexte("BONK !", x - 0.1 * k, y + 0.32 * k, 0.95 * k, "#ffe14d");
+      ctx.globalAlpha = 1;
+    }
 
     // Les noms passent par-dessus tout, empilés quand des gardes se serrent
     ctx.font = `0.52px ${LETTRES}`;

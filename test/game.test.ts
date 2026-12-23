@@ -295,3 +295,57 @@ test("un fumigène évite une capture et étourdit les gardes proches", () => {
   run(g, CONFIG.smokeSeconds + 0.3);
   assert.equal(g.lastResult?.reason, "caught", "le second contact est le bon");
 });
+
+test("la matraque assomme un garde proche, montre le voleur, puis se recharge", () => {
+  const g = party(["Léa", "Marc", "Zoé", "Tom"]);
+  const you = () => g.viewFor("joueur-Léa").you!;
+  put(g, "joueur-Léa", 6.5, 7.5);
+  put(g, "joueur-Zoé", 30.5, 2.5);
+  put(g, "joueur-Tom", 28.5, 2.5);
+  const marc = put(g, "joueur-Marc", 10.5, 7.5, 1, 0);
+  g.command("joueur-Léa", { t: "bonk" });
+  assert.equal(you().batonCd, 0, "un coup dans le vide ne coûte rien");
+  marc.x = 7.9;
+  assert.equal(you().bonkTarget, "joueur-Marc");
+  g.command("joueur-Léa", { t: "bonk" });
+  g.tick(0.1);
+  const pub = g.publicState();
+  assert.ok(pub.guards.find((q) => q.id === "joueur-Marc")!.knocked);
+  assert.equal(pub.bonks.length, 1);
+  assert.ok(pub.thief, "le coup trahit le voleur");
+  // Assommé, il ne peut ni bouger ni attraper
+  marc.x = 6.8;
+  g.command("joueur-Marc", { t: "flash" });
+  run(g, CONFIG.batonReveal + 0.2);
+  assert.equal(g.phase, "playing");
+  assert.equal(marc.flashLeft, 0);
+  assert.equal(g.publicState().thief, null);
+  const before = g.actors.get("joueur-Léa")!.smokesLeft;
+  run(g, CONFIG.batonSeconds);
+  assert.equal(marc.knocked, 0);
+  assert.ok(g.actors.get("joueur-Léa")!.smokesLeft < before, "réveillé, il attrape de nouveau");
+  assert.ok(you().batonCd > 0);
+});
+
+test("la matraque ne passe pas à travers un mur et ne sert ni caché ni avant le départ", () => {
+  const g = party(["Léa", "Marc"]);
+  const lea = put(g, "joueur-Léa", 6.5, 7.5);
+  const marc = put(g, "joueur-Marc", 7.5, 7.5);
+  marc.stunned = 1;
+  assert.equal(g.viewFor("joueur-Léa").you!.bonkTarget, null);
+  marc.stunned = 0;
+  lea.hidden = true;
+  assert.equal(g.viewFor("joueur-Léa").you!.bonkTarget, null);
+  lea.hidden = false;
+  assert.equal(g.viewFor("joueur-Léa").you!.bonkTarget, "joueur-Marc");
+  const m = g.map!;
+  for (let y = 1; y < m.h - 1; y++)
+    for (let x = 1; x < m.w - 1; x++)
+      if (m.rows[y][x] === "#" && m.rows[y - 1][x] !== "#" && m.rows[y + 1][x] !== "#") {
+        put(g, "joueur-Léa", x + 0.5, y - 0.2);
+        put(g, "joueur-Marc", x + 0.5, y + 1.2);
+        assert.equal(g.viewFor("joueur-Léa").you!.bonkTarget, null);
+        return;
+      }
+  assert.fail("aucun mur fin sur la carte");
+});

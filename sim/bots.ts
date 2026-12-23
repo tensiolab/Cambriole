@@ -7,7 +7,7 @@ export type Say = (s: Pick<Speech, "kind" | "x" | "y">) => void;
 export interface Bot { think(p: Percept, send: Send, say: Say): void }
 
 export interface Habits {
-  coin: boolean; hide: boolean; power: boolean; search: boolean;
+  coin: boolean; hide: boolean; baton: boolean; power: boolean; search: boolean;
   /** 0 = débutant distrait, 1 = joueur très attentif. */
   skill: number;
 }
@@ -98,21 +98,30 @@ export class ThiefBot implements Bot {
     const foes = p.guards.filter((g) => !this.isFriend(g.id, p));
     const reach = A.flood(me);
     const gap = (g: Pt) => reach.d[A.i(g)];
-    const nearest = foes.reduce((a, g) => Math.min(a, gap(g)), 99);
-    const coming = foes.some((g) => gap(g) < 9 && g.fx * (me.x - g.x) + g.fy * (me.y - g.y) > 0.5 * dist(g, me));
+    // Un garde assommé, enfumé ou pas encore parti ne bouge pas : inutile de le fuir.
+    const awake = foes.filter((g) => !g.stunned);
+    const nearest = awake.reduce((a, g) => Math.min(a, gap(g)), 99);
+    const coming = awake.some((g) => gap(g) < 9 && g.fx * (me.x - g.x) + g.fy * (me.y - g.y) > 0.5 * dist(g, me));
     if (you.spotted) this.seenAt = p.now;
     // Repéré : il court jusqu'à avoir semé tout le monde.
     const hunted = p.now - this.seenAt < 1.5 || (p.now - this.seenAt < 5 && nearest < 7);
 
+    if (this.h.baton && you.bonkTarget && !you.hidden) { send({ t: "bonk" }); return; }
+    // Un garde isolé qui lui tourne le dos : il le rattrape, en courant s'il le faut.
+    const prey = this.h.baton && you.batonCd === 0 && !hunted && !p.alarm
+      ? awake.find((g) => gap(g) < 6 && this.back(g, me) > 0.3 && awake.every((o) => o === g || gap(o) > 7)) : undefined;
+
     if (you.hidden) {
+      // Le garde passe devant le placard en lui tournant le dos : l'occasion de sortir.
+      if (prey && gap(prey) < 2) return send({ t: "hide" });
       // Il voit sa jauge d'air et les gardes : il sort quand la voie est libre.
       if (nearest > 6 || (you.hideLeft <= 2 && nearest > 3)) send({ t: "hide" });
       return;
     }
-    if (this.h.hide && you.canHide && !you.spotted && p.now - this.seenAt > 0.6 && nearest < 7 && (coming || hunted) && nearest > 1.5) { send({ t: "hide" }); return; }
+    if (this.h.hide && you.canHide && !you.spotted && p.now - this.seenAt > 0.6 && nearest < 7 && (coming || hunted) && !prey && nearest > 1.5) { send({ t: "hide" }); return; }
 
     if (you.stealing) {
-      if (nearest > 3.2 && !hunted) return;
+      if (nearest > 3.2 && !hunted) return; // il finit son vol
       send({ t: "stealStop" });
     } else if (you.canSteal && !hunted && nearest > 5) { send({ t: "stealStart" }); return; }
 
@@ -123,7 +132,7 @@ export class ThiefBot implements Bot {
       if (lock.has(i)) return 200;
       const q = A.pt(i);
       let c = 1;
-      for (const g of foes) {
+      for (const g of awake) {
         const d = dist(q, g);
         if (d < 6.5) {
           const ahead = (g.fx * (q.x - g.x) + g.fy * (q.y - g.y)) / (d + 0.01) > 0.3;
@@ -155,12 +164,17 @@ export class ThiefBot implements Bot {
 
     let goals: { p: Pt; c: number }[];
     let flee: typeof f | null = null;
+    if (prey) {
+      const line = A.line(reach.prev, A.i(prey));
+      this.setRun(gap(prey) > 1.5, send);
+      if (line.length) return send({ t: "path", pts: finger(line, this.rng) });
+    }
     if (hunted || (nearest < 4 && coming)) {
       // Fuite : une case loin des gardes, hors de vue, un placard si possible.
       goals = [];
       const away = this.goal;
       const theirs = new Float64Array(A.n).fill(99);
-      for (const g of foes) { const d = A.flood(g).d; for (let i = 0; i < A.n; i++) theirs[i] = Math.min(theirs[i], d[i]); }
+      for (const g of awake) { const d = A.flood(g).d; for (let i = 0; i < A.n; i++) theirs[i] = Math.min(theirs[i], d[i]); }
       // Les cases où il arrive avant eux, sans croiser personne en route.
       const pace = hunted ? 0.7 : 1.35;
       const safe = A.flood(me, (i) => (lock.has(i) || theirs[i] <= reach.d[i] * pace + 0.5 ? 5000 : 1));
@@ -180,7 +194,7 @@ export class ThiefBot implements Bot {
       if (p.alarm) for (const e of p.openExits) goals.push({ p: mid(e), c: f.d[A.i(mid(e))] * 0.5 - 25 });
       this.setRun(hunted || nearest < 3, send);
     } else if (p.alarm) {
-      goals = p.openExits.map((e) => ({ p: mid(e), c: f.d[A.i(mid(e))] + (foes.some((g) => dist(g, mid(e)) < 3) ? 40 : 0) }));
+      goals = p.openExits.map((e) => ({ p: mid(e), c: f.d[A.i(mid(e))] + (awake.some((g) => dist(g, mid(e)) < 3) ? 40 : 0) }));
       this.setRun(true, send);
     } else {
       goals = p.arts.filter((a) => !a.stolen).map((a) => ({
@@ -199,6 +213,8 @@ export class ThiefBot implements Bot {
     if (line.length) send({ t: "path", pts: finger(line, this.rng) });
   }
 
+  /** 1 quand le garde tourne le dos à ce point, -1 quand il le regarde. */
+  private back(g: Percept["guards"][0], q: Pt) { return -(g.fx * (q.x - g.x) + g.fy * (q.y - g.y)) / (dist(g, q) || 1); }
   private isFriend(id: string, p: Percept) { return p.you.accomplice === id; }
   private setRun(on: boolean, send: Send) { if (on !== this.run) { this.run = on; send({ t: "run", on }); } }
 }

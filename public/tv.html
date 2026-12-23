@@ -198,7 +198,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
   } else if (m.t === "end") {
     map = m.map || map;
     replay = { trail: m.result.trail, coins: m.result.coins, start: performance.now() };
-    state = state && { ...state, thief: null, noises: [], smokes: [], footprints: [], searched: [], cams: [] };
+    state = state && { ...state, thief: null, noises: [], smokes: [], bonks: [], footprints: [], searched: [], cams: [] };
     $("game").classList.remove("alarm");
     banner(`${figurine(m.result.winner === "thief" ? "voleur" : "garde-portrait")}<span>${REASONS[m.result.reason]}${m.result.corruptName ? `<small>${esc(m.result.corruptName)} était le garde corrompu !</small>` : ""}</span>`, 0);
     setTimeout(() => replay && $("banner").classList.add("replay"), 2200);

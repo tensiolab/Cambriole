@@ -339,6 +339,13 @@ export function createSynth(ctx, { reverb = true, rng = Math.random } = {}) {
       noise(fxBus, t, { f: 500, to: 3000, dur: 0.9, vol: 0.5, q: 0.5, attack: 0.02 });
       tone(fxBus, t, { f: 200, to: 60, dur: 0.25, vol: 0.4 });
     },
+    bonk(t) {
+      duckMusic(t, 0.6, 0.3);
+      noise(fxBus, t, { f: 900, dur: 0.05, vol: 0.5, q: 1 });
+      tone(fxBus, t, { f: 320, to: 110, dur: 0.22, vol: 0.5 });
+      // Les étoiles tournent
+      for (let i = 0; i < 6; i++) tone(fxBus, t + 0.25 + i * 0.11, { f: i % 2 ? 1760 : 2093, dur: 0.12, vol: 0.07, type: "triangle" });
+    },
     gate(t) {
       for (let i = 0; i < 5; i++) noise(fxBus, t + i * 0.05, { f: 2600 - i * 200, dur: 0.04, vol: 0.3, q: 5 });
       for (const f of [220, 415, 690]) tone(fxBus, t + 0.28, { f, dur: 0.5, vol: 0.1, type: "triangle" });

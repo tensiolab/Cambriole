@@ -17,7 +17,7 @@ export function seeded(seed: number) {
 
 export interface Setup { players: number; seed: number; map: number; thief: Habits; guards: Habits; corrupt?: boolean; trace?: boolean }
 
-export const FULL: Habits = { coin: true, hide: true, power: true, search: true, skill: 0.6 };
+export const FULL: Habits = { coin: true, hide: true, baton: true, power: true, search: true, skill: 0.6 };
 
 const STEP = 0.1;
 const REACTION = 0.35; // entre l'image et la décision
@@ -41,7 +41,7 @@ export function playRound(o: Setup) {
   });
 
   let speech: Speech[] = [];
-  const stats = { spotted: 0, sightings: 0, coins: 0, hides: 0, searches: 0, powers: 0, closest: 99, firstSeen: -1, alarmAt: -1, foundInCloset: false };
+  const stats = { spotted: 0, sightings: 0, coins: 0, hides: 0, bonks: 0, searches: 0, powers: 0, closest: 99, firstSeen: -1, alarmAt: -1, foundInCloset: false };
   let was = false, now = 0, wasHidden = false;
   while (g.phase === "playing") {
     now += STEP;
@@ -56,6 +56,7 @@ export function playRound(o: Setup) {
           if (cmd.t === "coin") stats.coins++;
           if (cmd.t === "searchStart") stats.searches++;
           if (cmd.t === "power") stats.powers++;
+          if (cmd.t === "bonk" && g.viewFor(b.id).you?.bonkTarget) stats.bonks++;
           g.command(b.id, cmd);
         },
         (s) => speech.push({ ...s, from: b.id, at: now + SPEECH }),

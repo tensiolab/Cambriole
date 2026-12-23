@@ -34,7 +34,7 @@ export const CONFIG = {
 
   artsNeeded: 3, // œuvres à voler pour déclencher l'alarme (la carte en expose davantage)
   artsNeededCrowd: 2, // à partir de crowdPlayers joueurs
-  crowdPlayers: 6,
+  crowdPlayers: 7,
   openExits: 2, // sorties déverrouillées par l'alarme, tirées au sort
 
   // Pièce lancée : mêmes ondes qu'une course, pour que les gardes hésitent
@@ -66,10 +66,18 @@ export const CONFIG = {
   readySeconds: 6, // les gardes découvrent leur talent pendant que le voleur prend de l'avance
 
   // Fumigène : évite une capture. Plus il y a de gardes, plus le voleur en a.
-  smokesPerGuard: 1.5, // par garde au-delà du premier
+  smokesPerGuard: 1, // par garde au-delà du premier
   smokesMax: 9,
   smokeSeconds: 3,
   smokeRange: 3,
+
+  // Matraque : assomme un garde de dos, mais le coup montre le voleur à tout le monde
+  batonRange: 1.6,
+  batonBackAngle: Math.PI, // demi-angle autour du dos du garde : PI = de tous les côtés
+  batonSeconds: 5,
+  batonCooldown: 25,
+  batonReveal: 1.5,
+  bonkLife: 1.5,
 
   alarmSeconds: 45, // temps restant au plus quand l'alarme sonne
   corruptMinPlayers: 5, // à 4, un seul complice fait gagner le voleur presque à coup sûr
@@ -106,7 +114,9 @@ interface Actor {
   stealProgress: number;
   coinsLeft: number;
   smokesLeft: number;
-  stunned: number;
+  stunned: number; // immobile : attente du départ, fumée ou matraque
+  knocked: number; // assommé par la matraque
+  batonCd: number;
   hidden: boolean;
   hideLeft: number;
   hideCd: number;
@@ -150,13 +160,14 @@ export type Command =
   | { t: "flash" }
   | { t: "coin"; x: number; y: number }
   | { t: "hide" }
+  | { t: "bonk" }
   | { t: "searchStart" }
   | { t: "searchStop" }
   /** Talent du garde. x, y : grille ou caméra visée (inutile pour le chien). */
   | { t: "power"; x?: number; y?: number };
 
 export const COMMANDS: Command["t"][] = [
-  "path", "run", "stealStart", "stealStop", "flash", "coin", "hide", "searchStart", "searchStop", "power",
+  "path", "run", "stealStart", "stealStop", "flash", "coin", "hide", "bonk", "searchStart", "searchStop", "power",
 ];
 
 export class Game {
@@ -183,6 +194,7 @@ export class Game {
   private locks: { x: number; y: number; left: number }[] = [];
   private activeCams: { x: number; y: number; left: number }[] = [];
   private smokes: { x: number; y: number; left: number }[] = [];
+  private bonks: Noise[] = [];
   private searched: { x: number; y: number; age: number }[] = [];
   private flying: { x: number; y: number; delay: number; rings: number }[] = [];
   private footprints: { x: number; y: number; age: number }[] = [];
@@ -280,6 +292,7 @@ export class Game {
     this.activeCams = [];
     this.searched = [];
     this.smokes = [];
+    this.bonks = [];
     this.flying = [];
     this.footprints = [];
     this.thrown = [];
@@ -317,6 +330,8 @@ export class Game {
         coinsLeft: role === "thief" ? CONFIG.coins : 0,
         smokesLeft: role === "thief" ? this.smokesFor(ps.length - 1) : 0,
         stunned: role === "guard" ? CONFIG.readySeconds : 0,
+        knocked: 0,
+        batonCd: 0,
         hidden: false,
         hideLeft: 0,
         hideCd: 0,
@@ -345,7 +360,7 @@ export class Game {
     const a = this.actors.get(pid);
     if (!a) return;
 
-    // Dans la fumée, un garde ne peut que préparer son trajet.
+    // Assommé ou dans la fumée, un garde ne peut que préparer son trajet.
     if (a.stunned > 0 && cmd.t !== "path") return;
 
     switch (cmd.t) {
@@ -404,6 +419,20 @@ export class Game {
         this.cancelSteal(a);
         a.hidden = true;
         a.hideLeft = CONFIG.hideMax;
+        break;
+      }
+      case "bonk": {
+        const g = this.bonkTarget(a);
+        if (!g) return;
+        this.cancelSteal(a);
+        a.batonCd = CONFIG.batonCooldown;
+        g.stunned = g.knocked = CONFIG.batonSeconds;
+        g.path = [];
+        g.searching = null;
+        g.flashLeft = 0;
+        g.powerLeft = 0;
+        this.bonks.push({ x: g.x, y: g.y, age: 0 });
+        this.thiefVisibleFor = CONFIG.batonReveal;
         break;
       }
       case "searchStart": {
@@ -487,6 +516,24 @@ export class Game {
     return false;
   }
 
+  /** Le garde le plus proche à portée de matraque, s'il tourne le dos au voleur. */
+  private bonkTarget(a: Actor): Actor | undefined {
+    if (a.role !== "thief" || a.hidden || a.batonCd > 0) return undefined;
+    let best: Actor | undefined;
+    let bestD = CONFIG.batonRange;
+    for (const g of this.actors.values()) {
+      if (g.role !== "guard" || g.stunned > 0) continue;
+      const dx = a.x - g.x;
+      const dy = a.y - g.y;
+      const d = Math.hypot(dx, dy);
+      const fromBehind = -(dx * g.fx + dy * g.fy) >= d * Math.cos(CONFIG.batonBackAngle) - 1e-9;
+      if (d > bestD || !fromBehind || !lineOfSight(this.map!, a.x, a.y, g.x, g.y)) continue;
+      best = g;
+      bestD = d;
+    }
+    return best;
+  }
+
   private leaveCloset(a: Actor) {
     if (!a.hidden) return;
     a.hidden = false;
@@ -523,6 +570,8 @@ export class Game {
 
     for (const a of this.actors.values()) {
       a.stunned = Math.max(0, a.stunned - dt);
+      a.knocked = Math.max(0, a.knocked - dt);
+      a.batonCd = Math.max(0, a.batonCd - dt);
       const walked = a.stunned > 0 ? 0 : this.moveActor(a, dt);
       if (a.role === "guard") this.record(a.pid).walked += walked;
       a.powerLeft = Math.max(0, a.powerLeft - dt);
@@ -581,6 +630,7 @@ export class Game {
     this.activeCams = this.activeCams.filter((c) => (c.left -= dt) > 0);
     this.smokes = this.smokes.filter((c) => (c.left -= dt) > 0);
     this.searched = this.searched.filter((c) => (c.age += dt) < CONFIG.searchEcho);
+    this.bonks = this.bonks.filter((b) => (b.age += dt) < CONFIG.bonkLife);
     for (const n of this.noises) n.age += dt;
     this.noises = this.noises.filter((n) => n.age < CONFIG.noiseLife);
 
@@ -630,7 +680,7 @@ export class Game {
     }
     const inSmoke = this.smokes.some((c) => Math.hypot(c.x - thief.x, c.y - thief.y) < 1.5);
     if (!thief.hidden && !inSmoke && this.activeCams.some((c) => this.cameraSees(c, thief))) seen = true;
-    this.thiefVisibleFor = seen ? CONFIG.revealLinger : Math.max(0, this.thiefVisibleFor - dt);
+    this.thiefVisibleFor = Math.max(seen ? CONFIG.revealLinger : 0, this.thiefVisibleFor - dt);
 
     // Évasion
     if (this.alarm && this.openExits.some((e) => Math.floor(thief.x) === e.x && Math.floor(thief.y) === e.y)) {
@@ -786,6 +836,7 @@ export class Game {
       searched: this.searched.map((c) => ({ x: c.x, y: c.y })),
       footprints: this.scentedFootprints(),
       smokes: this.smokes.map((c) => ({ x: c.x, y: c.y, left: c.left })),
+      bonks: this.bonks.map((b) => ({ x: b.x, y: b.y, age: b.age })),
       noises: this.noises.map((n) => ({ x: n.x, y: n.y, age: n.age })),
       guards: [...this.actors.values()]
         .filter((a) => a.role === "guard")
@@ -800,6 +851,7 @@ export class Game {
           flash: a.flashLeft > 0,
           power: a.power,
           stunned: a.stunned > 0,
+          knocked: a.knocked > 0,
           sniffing: a.power === "dog" && a.powerLeft > 0,
           searching: a.searching ? { ...a.searching, progress: a.searchProgress / CONFIG.searchSeconds } : null,
         })),
@@ -833,6 +885,9 @@ export class Game {
       coins: a.coinsLeft,
       smokes: a.smokesLeft,
       stunned: Math.ceil(a.stunned),
+      knocked: a.knocked > 0,
+      batonCd: Math.ceil(a.batonCd),
+      bonkTarget: this.bonkTarget(a)?.pid ?? null,
       hidden: a.hidden,
       hideLeft: Math.ceil(a.hideLeft),
       canHide: a.role === "thief" && !a.hidden && a.hideCd <= 0 && !!this.closetInReach(a),

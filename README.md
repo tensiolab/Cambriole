@@ -29,7 +29,7 @@ choisis ce dépôt. Chaque push sur `main` redéploie automatiquement.
 
 De 2 à 8 joueurs : un voleur, les autres sont gardes. Chacun **dessine son chemin avec le doigt**.
 
-- **But du voleur** : voler 3 des 5 œuvres (2 à partir de 6 joueurs), puis fuir par une sortie verte.
+- **But du voleur** : voler 3 des 5 œuvres (2 à partir de 7 joueurs), puis fuir par une sortie verte.
 - **But des gardes** : toucher le voleur, ou tenir 4 minutes jusqu'à l'aube.
 
 Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit. Il dispose de :
@@ -40,6 +40,7 @@ Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit
 | Courir | Presque deux fois plus vite, mais fait des ondes de bruit à la télé |
 | Pièce (2) | Fait le même bruit qu'une course, à l'endroit choisi |
 | Se cacher | Dans un placard, 15 s au plus : seul un garde qui fouille peut le trouver |
+| Matraque | Assomme 5 s un garde tout proche, puis 25 s de recharge. Le « BONK ! » montre le voleur à tout le monde |
 | Fumigène 💨 | Automatique : évite une capture. Il en a davantage quand il y a plus de gardes |
 
 Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :

@@ -19,7 +19,7 @@ export interface Percept {
   arts: { x: number; y: number; stolen: boolean }[];
   noises: { x: number; y: number; age: number }[];
   footprints: { x: number; y: number; age: number }[];
-  guards: { id: string; x: number; y: number; fx: number; fy: number; flash: boolean; power: string | null }[];
+  guards: { id: string; x: number; y: number; fx: number; fy: number; flash: boolean; power: string | null; stunned: boolean }[];
   thief: Pt | null;
   locks: Pt[];
   searched: Pt[];
@@ -53,14 +53,14 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     arts: m.arts,
     noises: m.noises,
     footprints: m.footprints,
-    guards: m.guards.map((g: any) => ({ id: g.id, x: g.x, y: g.y, fx: g.fx, fy: g.fy, flash: g.flash, power: g.power })),
+    guards: m.guards.map((g: any) => ({ id: g.id, x: g.x, y: g.y, fx: g.fx, fy: g.fy, flash: g.flash, power: g.power, stunned: g.stunned })),
     thief: m.thief,
     locks: m.locks.map((l: any) => ({ x: l.x, y: l.y })),
     searched: m.searched,
     smokes: m.smokes,
     you: {
       role: y.role, flashCd: y.flashCd, stealing: y.stealing, canSteal: y.canSteal, spotted: y.spotted,
-      coins: y.coins, smokes: y.smokes, stunned: y.stunned, hidden: y.hidden, hideLeft: y.hideLeft, canHide: y.canHide, canSearch: y.canSearch,
+      coins: y.coins, smokes: y.smokes, stunned: y.stunned, hidden: y.hidden, batonCd: y.batonCd, bonkTarget: y.bonkTarget, hideLeft: y.hideLeft, canHide: y.canHide, canSearch: y.canSearch,
       searchProgress: y.searchProgress, power: y.power, powerCd: y.powerCd, corrupt: y.corrupt,
       accomplice: y.accomplice, moving: y.path.length > 0,
     },
