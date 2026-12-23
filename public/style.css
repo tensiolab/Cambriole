@@ -1,26 +1,52 @@
+/* Bande dessinée franco-belge, musée la nuit : encre, bleu nuit, crème et orangé du parquet. */
+@font-face { font-family: "Rakkas"; src: url("/fonts/rakkas.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Patrick Hand"; src: url("/fonts/patrick-hand.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  --encre: #0d0d14;
+  --nuit: #14141f;
+  --creme: #f1ddaa;
+  --or: #e9b44c;
+  --orange: #e0692f;
+  --bleu: #6f9db1;
+}
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%;
-  background: #0b0c14; color: #eceff1;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--nuit); color: var(--creme);
+  font-family: "Patrick Hand", "Comic Sans MS", sans-serif; font-size: 18px; line-height: 1.25;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 .hidden { display: none !important; }
-h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.04em; }
-.brand { color: #ffd54f; }
+h1 { margin: 0; font-weight: 400; }
+
+/* Titre d'album */
+.brand {
+  font-family: "Rakkas", Georgia, serif; color: var(--orange); letter-spacing: 0.02em; line-height: 0.9;
+  -webkit-text-stroke: 0.14em var(--encre); paint-order: stroke fill;
+}
+
 button {
-  font: inherit; font-weight: 700; border: 0; border-radius: 14px;
-  padding: 14px 18px; background: #ffd54f; color: #1c1f2e;
-  touch-action: manipulation;
+  font-family: "Rakkas", Georgia, serif; font-size: 1.4rem; line-height: 1.1; color: var(--encre);
+  border: 3px solid var(--encre); border-radius: 10px; padding: 14px 18px 12px;
+  background: var(--or); box-shadow: 0 5px 0 var(--encre); touch-action: manipulation;
 }
-button:disabled { opacity: 0.4; }
+button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--encre); }
+button:disabled { background: #5b5966; color: #c9c5cf; box-shadow: 0 2px 0 var(--encre); }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
 input {
-  font: inherit; padding: 12px 14px; border-radius: 12px;
-  border: 2px solid #33384d; background: #161927; color: #fff; width: 100%;
+  font: inherit; font-size: 1.25rem; padding: 10px 14px; width: 100%;
+  border: 3px solid var(--encre); border-radius: 8px; background: #fffaf0; color: var(--encre);
 }
-.players { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.players li { padding: 6px 12px; border-radius: 999px; background: #1c1f2e; font-weight: 600; }
-.result { padding: 12px 16px; border-radius: 14px; background: #1c1f2e; }
-.result.thief { border-left: 6px solid #e53935; }
-.result.guards { border-left: 6px solid #4fc3f7; }
+
+/* Cartouche de narration */
+.cartouche { background: var(--creme); color: var(--encre); border: 3px solid var(--encre); padding: 0.35em 0.8em; }
+
+.figurine { display: block; }
+.players { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; }
+.players li { text-align: center; }
+.players .figurine { margin: 0 auto; }
+.players span { display: inline-block; background: var(--creme); color: var(--encre); border: 2px solid var(--encre); padding: 0 0.4em; white-space: nowrap; }
+
+.result { background: var(--creme); color: var(--encre); border: 3px solid var(--encre); padding: 0.4em 0.8em; }
