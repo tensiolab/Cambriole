@@ -22,6 +22,11 @@
   #hud { position: absolute; top: 0; left: 0; right: 0; height: 9vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; font-size: 3.2vh; font-weight: 700; }
   #timer { font-variant-numeric: tabular-nums; font-size: 4.5vh; }
   #banner { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); background: rgba(11,12,20,0.88); padding: 3vh 5vw; border-radius: 3vh; font-size: 5vh; font-weight: 900; text-align: center; }
+  #unlock { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2; font-size: 3vh; padding: 2vh 4vh; border-radius: 2vh; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 1.4vh rgba(255,213,79,0.25); } }
+  #soundControls { position: fixed; right: 1vw; bottom: 1.5vh; z-index: 2; display: flex; gap: 1vh; }
+  #soundControls button { font-size: 2.2vh; padding: 1vh 1.4vh; border-radius: 1.2vh; background: rgba(28,31,46,0.85); color: #eceff1; }
+  #soundControls button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
 </style>
 </head>
 <body>
@@ -48,11 +53,35 @@
     <div id="banner" class="hidden"></div>
   </section>
 
+  <button id="unlock" class="hidden">🔊 Activer le son : clic ou touche OK</button>
+  <div id="soundControls" class="hidden">
+    <button id="musicBtn">Musique</button>
+    <button id="effectsBtn">Sons</button>
+  </div>
+
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
+import { createSound } from "/sound.js";
+import { createTvSounds } from "/tv-sounds.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+
+const sound = createSound();
+const tvSounds = createTvSounds();
+sound.music("lobby");
+$("musicBtn").onclick = () => sound.toggle("music");
+$("effectsBtn").onclick = () => sound.toggle("effects");
+sound.onChange(() => {
+  const wasHidden = $("unlock").classList.contains("hidden");
+  $("unlock").classList.toggle("hidden", !sound.blocked);
+  $("soundControls").classList.toggle("hidden", sound.blocked);
+  // Le focus permet à la touche OK d'une télécommande d'appuyer sur le bouton.
+  if (sound.blocked && wasHidden) $("unlock").focus();
+  $("musicBtn").setAttribute("aria-pressed", sound.prefs.music);
+  $("effectsBtn").setAttribute("aria-pressed", sound.prefs.effects);
+});
+
 let code = (params.get("room") || "").toUpperCase();
 if (!/^[A-Z]{4}$/.test(code)) {
   const r = await fetch("/api/new");
@@ -76,8 +105,10 @@ const renderer = createRenderer($("map"));
 let map = null, config = null, state = null, thiefName = "";
 let replay = null; // { trail, start }
 let pendingLobby = null;
+let knownPlayers = null;
 
 function showLobby(m) {
+  sound.music("lobby");
   $("game").classList.add("hidden");
   $("lobby").classList.remove("hidden");
   $("players").innerHTML = m.players.map((p) => `<li>${esc(p.name)}</li>`).join("");
@@ -98,15 +129,24 @@ function showGame() {
 
 connect(`/ws/${code}?role=tv`, (m) => {
   if (m.t === "lobby") {
+    const ids = m.players.map((p) => p.id);
+    if (knownPlayers && ids.some((id) => !knownPlayers.includes(id))) sound.play("join", { n: ids.length - 1 });
+    knownPlayers = ids;
     if (replay) pendingLobby = m; // on laisse le replay se terminer
     else showLobby(m);
   } else if (m.t === "start") {
     map = m.map; config = m.config; thiefName = m.thiefName; state = null; replay = null;
     $("mapName").textContent = map.name;
     showGame();
+    tvSounds.reset();
+    sound.music("play", { after: 1.8 });
+    sound.play("start");
     banner(`${esc(thiefName)} est le voleur !`, 2500);
   } else if (m.t === "state") {
     state = m;
+    const { effects, mood } = tvSounds.update(m, performance.now() / 1000, map.w);
+    for (const { name, ...opts } of effects) sound.play(name, opts);
+    sound.mood(mood);
     $("timer").textContent = fmt(m.timeLeft);
     const n = m.arts.filter((a) => a.stolen).length;
     $("stolen").textContent = m.exitOpen ? "Tout est volé — la sortie est ouverte !" : `Œuvres volées : ${n}/${m.arts.length}`;
@@ -115,6 +155,8 @@ connect(`/ws/${code}?role=tv`, (m) => {
     replay = { trail: m.result.trail, start: performance.now() };
     state = state && { ...state, thief: null, noises: [] };
     banner(REASONS[m.result.reason], 0);
+    sound.music("play", { after: 3.2 }); // la version calme accompagne le replay
+    sound.play(m.result.reason);
     setTimeout(() => {
       replay = null;
       $("banner").classList.add("hidden");

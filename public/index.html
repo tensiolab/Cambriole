@@ -12,6 +12,8 @@
   .center { justify-content: center; }
   label { font-weight: 600; opacity: 0.8; font-size: 0.9rem; }
   #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 800; font-size: 1.4rem; }
+  .soundBtn { padding: 6px 10px; background: #1c1f2e; font-size: 1rem; line-height: 1; }
+  .titleRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .small { font-size: 0.85rem; opacity: 0.7; }
   a { color: #ffd54f; }
   #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
@@ -55,7 +57,10 @@
 
   <!-- Lobby -->
   <section id="lobby" class="screen hidden">
-    <h1><span class="brand">CAMBRIOLE</span> <span class="small" id="lobbyCode"></span></h1>
+    <div class="titleRow">
+      <h1><span class="brand">CAMBRIOLE</span> <span class="small" id="lobbyCode"></span></h1>
+      <button class="soundBtn" aria-label="Son du téléphone"></button>
+    </div>
     <div id="lobbyResult"></div>
     <label>Joueurs</label>
     <ul class="players" id="lobbyPlayers"></ul>
@@ -66,7 +71,7 @@
 
   <!-- En partie -->
   <section id="play" class="screen hidden">
-    <div id="top"><span id="role"></span><span id="ptimer"></span></div>
+    <div id="top"><span id="role"></span><button class="soundBtn" aria-label="Son du téléphone"></button><span id="ptimer"></span></div>
     <p id="rotate">↻ Tourne ton téléphone à l'horizontale pour une plus grande carte</p>
     <canvas id="pmap"></canvas>
     <p id="tip"></p>
@@ -79,12 +84,22 @@
 
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
+import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+
+// Le voleur est assis à côté des gardes : pendant une manche, son téléphone ne fait
+// jamais de bruit. Seuls les gardes entendent leur lampe.
+const sound = createSound({ reverb: false });
+const soundButtons = document.querySelectorAll(".soundBtn");
+for (const b of soundButtons) b.onclick = () => sound.toggle("effects");
+sound.onChange(() => {
+  for (const b of soundButtons) b.textContent = sound.prefs.effects ? "🔊" : "🔇";
+});
 
 let pid = store.get("cambriole.pid");
 if (!pid) {
@@ -163,6 +178,7 @@ function onStart(m) {
 let wasSpotted = false;
 function onState(m) {
   if ($("play").classList.contains("hidden")) return;
+  const before = state?.you;
   state = m;
   $("ptimer").textContent = fmt(m.timeLeft);
   const you = m.you;
@@ -175,6 +191,8 @@ function onState(m) {
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);
   } else {
+    if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
+    if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
     $("flashBtn").disabled = you.flashCd > 0;
     $("flashBtn").textContent = you.flashLeft > 0 ? "🔦 Allumée !" : you.flashCd > 0 ? `🔦 ${you.flashCd} s` : "🔦 Lampe";
   }
@@ -187,6 +205,8 @@ function onEnd(m) {
   const r = m.result;
   const iWasThief = thiefId === pid;
   const won = (r.winner === "thief") === iWasThief;
+  // Après le bruitage de fin de la télé, pour ne pas le couvrir.
+  if (r.reason !== "abandoned") sound.play(won ? "win" : "lose", { after: 2.2 });
   alertBanner(`${won ? "🎉 Gagné !" : "😩 Perdu…"} ${REASONS[r.reason]}`);
   endShowing = true;
   setTimeout(() => {
