@@ -62,6 +62,7 @@ export const CONFIG = {
   dogFreshest: 2,
   dogCooldown: 16,
 
+  guardStartDistance: 9,
   readySeconds: 6, // les gardes découvrent leur talent pendant que le voleur prend de l'avance
 
   // Fumigène : évite une capture. Plus il y a de gardes, plus le voleur en a.
@@ -291,10 +292,13 @@ export class Game {
     this.trail = [];
     this.actors.clear();
 
+    // Le voleur part d'un endroit tiré au sort, et les gardes proches de lui partent d'ailleurs.
+    const thiefSpawn = map.thiefSpawns[Math.floor(this.rng() * map.thiefSpawns.length)];
+    const away = map.guardSpawns.filter((s) => Math.hypot(s.x - thiefSpawn.x, s.y - thiefSpawn.y) > CONFIG.guardStartDistance);
     let g = 0;
     for (const p of ps) {
       const role: Role = p.id === thief.id ? "thief" : "guard";
-      const spawn = role === "thief" ? map.thiefSpawn : map.guardSpawns[g % map.guardSpawns.length];
+      const spawn = role === "thief" ? thiefSpawn : away[g % away.length];
       const power = role === "guard" ? POWERS[(this.round + g++) % POWERS.length] : null;
       this.actors.set(p.id, {
         pid: p.id,

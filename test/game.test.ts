@@ -24,7 +24,7 @@ test("toutes les cases praticables de chaque carte sont reliées", () => {
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++) {
         if (!isWalkable(m, x, y)) continue;
-        assert.ok(findPath(m, m.thiefSpawn, { x, y }), `${def.id}: (${x},${y}) inaccessible`);
+        assert.ok(findPath(m, m.thiefSpawns[0], { x, y }), `${def.id}: (${x},${y}) inaccessible`);
       }
     for (const e of m.exits)
       assert.ok(e.x === 0 || e.y === 0 || e.x === m.w - 1 || e.y === m.h - 1, `${def.id}: sortie pas sur un bord`);

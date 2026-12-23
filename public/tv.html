@@ -22,6 +22,10 @@
   #hud { position: absolute; top: 0; left: 0; right: 0; height: 9vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; font-size: 3.2vh; font-weight: 700; }
   #timer { font-variant-numeric: tabular-nums; font-size: 4.5vh; }
   #banner { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); background: rgba(11,12,20,0.88); padding: 3vh 5vw; border-radius: 3vh; font-size: 5vh; font-weight: 900; text-align: center; }
+  #game.alarm::after { content: ""; position: absolute; inset: 0; pointer-events: none; animation: alarm 0.9s ease-in-out infinite; }
+  @keyframes alarm { 50% { box-shadow: inset 0 0 12vh rgba(229,57,53,0.85); } }
+  #lobby .podium { font-size: 2.8vh; margin: 2vh 0 0; padding-left: 1.4em; } #lobby .podium li { margin: 0 0 1vh; break-inside: avoid; }
+  #lobby .podium span { display: block; opacity: 0.75; font-size: 2vh; }
   #unlock { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2; font-size: 3vh; padding: 2vh 4vh; border-radius: 2vh; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 1.4vh rgba(255,213,79,0.25); } }
   #soundControls { position: fixed; right: 1vw; bottom: 1.5vh; z-index: 2; display: flex; gap: 1vh; }
@@ -111,7 +115,7 @@ function showLobby(m) {
   sound.music("lobby");
   $("game").classList.add("hidden");
   $("lobby").classList.remove("hidden");
-  $("players").innerHTML = m.players.map((p) => `<li>${esc(p.name)}</li>`).join("");
+  $("players").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${m.lastResult ? ` · ${p.score}` : ""}</li>`).join("");
   $("hint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
     : `Prochain voleur : ${m.nextThief}. L'hôte lance la partie depuis son téléphone.`;
@@ -119,6 +123,8 @@ function showLobby(m) {
   $("lastResult").innerHTML = r
     ? `<div class="result ${r.winner}">Dernière manche : ${REASONS[r.reason]} (${esc(r.thiefName)}, ${r.stolen}/${r.total} œuvres)</div>`
     : "";
+  if (r?.podium) $("lastResult").innerHTML = `<h2>🏆 Podium de la soirée</h2><ol class="podium" style="columns:${r.podium.length > 4 ? 2 : 1}">${r.podium
+    .map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts <span>${esc(p.title)}</span></li>`).join("")}</ol>`;
 }
 
 function showGame() {
@@ -141,7 +147,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
     tvSounds.reset();
     sound.music("play", { after: 1.8 });
     sound.play("start");
-    banner(`${esc(thiefName)} est le voleur !`, 2500);
+    banner(`${esc(thiefName)} est le voleur !<br><span style="font-size:3vh">Gardes, découvrez votre talent sur votre téléphone</span>`, 5500);
   } else if (m.t === "state") {
     state = m;
     const { effects, mood } = tvSounds.update(m, performance.now() / 1000, map.w);
@@ -149,12 +155,14 @@ connect(`/ws/${code}?role=tv`, (m) => {
     sound.mood(mood);
     $("timer").textContent = fmt(m.timeLeft);
     const n = m.arts.filter((a) => a.stolen).length;
-    $("stolen").textContent = m.exitOpen ? "Tout est volé — la sortie est ouverte !" : `Œuvres volées : ${n}/${m.arts.length}`;
+    $("stolen").textContent = m.alarm ? "🚨 Alarme ! Deux sorties sont ouvertes" : `Œuvres volées : ${n}/${m.artsNeeded}`;
+    $("game").classList.toggle("alarm", m.alarm);
   } else if (m.t === "end") {
     map = m.map || map;
-    replay = { trail: m.result.trail, start: performance.now() };
-    state = state && { ...state, thief: null, noises: [] };
-    banner(REASONS[m.result.reason], 0);
+    replay = { trail: m.result.trail, coins: m.result.coins, start: performance.now() };
+    state = state && { ...state, thief: null, noises: [], smokes: [], footprints: [], searched: [], cams: [] };
+    $("game").classList.remove("alarm");
+    banner(REASONS[m.result.reason] + (m.result.corruptName ? `<br><span style="font-size:3vh">${esc(m.result.corruptName)} était le garde corrompu !</span>` : ""), 0);
     sound.music("play", { after: 3.2 }); // la version calme accompagne le replay
     sound.play(m.result.reason);
     setTimeout(() => {
@@ -169,7 +177,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
 function frame() {
   if (!$("game").classList.contains("hidden")) {
     const trailProgress = replay ? Math.min(1, (performance.now() - replay.start) / 6000) : 1;
-    renderer.draw({ map, state, config, showNames: true, trail: replay?.trail, trailProgress });
+    renderer.draw({ map, state, config, showNames: true, trail: replay?.trail, coins: replay?.coins, trailProgress });
   }
   requestAnimationFrame(frame);
 }

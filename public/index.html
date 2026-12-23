@@ -19,7 +19,7 @@
   #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
     grid-template-areas: "top" "rotate" "map" "tip" "actions"; }
   #play.hidden { display: none; }
-  #top { grid-area: top; } #pmap { grid-area: map; } #tip { grid-area: tip; } #actions { grid-area: actions; }
+  #top { grid-area: top; } #tip { grid-area: tip; } #actions { grid-area: actions; }
   #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 0.85rem; color: #ffd54f; }
   @media (orientation: landscape) {
     #play { grid-template-columns: 1fr 210px; grid-template-rows: auto minmax(0,1fr) auto;
@@ -36,7 +36,15 @@
   #ptimer { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
   #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
   #actions { padding: 10px 14px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
-  #actions button { flex: 1; font-size: 1.1rem; padding: 18px; position: relative; overflow: hidden; }
+  #actions { flex-wrap: wrap; }
+  #actions button { flex: 1 1 42%; font-size: clamp(0.8rem, 3.8vmin, 1.05rem); white-space: nowrap; padding: 14px 4px; position: relative; overflow: hidden; }
+  #actions button.on { outline: 3px solid #fff; background: #ff8a65; }
+  #mapWrap { grid-area: map; position: relative; min-height: 0; }
+  #planBtn { position: absolute; right: 8px; bottom: 8px; padding: 8px 12px; font-size: 0.9rem; background: rgba(28,31,46,0.9); color: #ffd54f; }
+  #lives { font-size: 0.95rem; font-weight: 700; }
+  .check { display: flex; gap: 10px; align-items: center; opacity: 1; }
+  .check input { width: 22px; height: 22px; }
+  .podium { margin: 0; padding-left: 1.4em; } .podium li { margin: 6px 0; }
   #stealBar { position: absolute; left: 0; bottom: 0; height: 6px; background: #e53935; width: 0; }
   #tip { font-size: 0.85rem; opacity: 0.75; text-align: center; padding: 0 14px; min-height: 1.2em; }
   #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 8px #e53935; opacity: 0; transition: opacity 0.15s; }
@@ -65,25 +73,31 @@
     <label>Joueurs</label>
     <ul class="players" id="lobbyPlayers"></ul>
     <p id="lobbyHint" class="small"></p>
+    <label id="corruptRow" class="check hidden"><input type="checkbox" id="corruptBox"><span>Un garde corrompu aide le voleur en secret</span></label>
     <div style="flex:1"></div>
     <button id="startBtn" class="hidden">Lancer la partie</button>
   </section>
 
   <!-- En partie -->
   <section id="play" class="screen hidden">
-    <div id="top"><span id="role"></span><button class="soundBtn" aria-label="Son du téléphone"></button><span id="ptimer"></span></div>
-    <p id="rotate">↻ Tourne ton téléphone à l'horizontale pour une plus grande carte</p>
-    <canvas id="pmap"></canvas>
+    <div id="top"><span id="role"></span><span id="lives"></span><button class="soundBtn" aria-label="Son du téléphone"></button><span id="ptimer"></span></div>
+    <p id="rotate">↻ À l'horizontale, tu vois tout le plan</p>
+    <div id="mapWrap"><canvas id="pmap"></canvas><button id="planBtn" class="hidden"></button></div>
     <p id="tip"></p>
     <div id="actions">
       <button id="stealBtn" class="hidden">Voler (maintenir)<span id="stealBar"></span></button>
+      <button id="runBtn" class="thiefOnly">🏃 Courir</button>
+      <button id="coinBtn" class="thiefOnly">🪙 Pièce</button>
+      <button id="hideBtn" class="thiefOnly">🚪 Se cacher</button>
       <button id="flashBtn" class="hidden">🔦 Lampe</button>
+      <button id="powerBtn" class="guardOnly"></button>
+      <button id="searchBtn" class="guardOnly">🚪 Fouiller</button>
     </div>
   </section>
   <div id="spotted"></div>
 
 <script type="module">
-import { createRenderer, connect, REASONS } from "/render.js";
+import { createRenderer, connect, POWERS, REASONS } from "/render.js";
 import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -148,16 +162,20 @@ function onLobby(m) {
   // Juste après la fin, on laisse le résultat affiché quelques secondes.
   if (endShowing) { pendingLobby = m; return; }
   show("lobby");
-  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${p.id === m.hostId ? " 👑" : ""}</li>`).join("");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${p.id === m.hostId ? " 👑" : ""}${m.lastResult ? ` · ${p.score}` : ""}</li>`).join("");
   const isHost = m.hostId === pid;
   $("startBtn").classList.toggle("hidden", !isHost);
   $("startBtn").disabled = !m.canStart;
-  $("startBtn").textContent = m.lastResult ? "Manche suivante" : "Lancer la partie";
+  const over = m.lastResult?.podium;
+  $("startBtn").textContent = over ? "Nouvelle soirée" : m.lastResult ? "Manche suivante" : "Lancer la partie";
+  $("corruptRow").classList.toggle("hidden", !isHost || m.players.length < m.corrupt.minPlayers);
+  $("corruptBox").checked = m.corrupt.on;
   $("lobbyHint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
     : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte 👑 lance la partie.");
   const r = m.lastResult;
-  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span class="small">${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</span></div>` : "";
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span class="small">${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.${r.corruptName ? ` ${esc(r.corruptName)} était corrompu !` : ""}</span></div>` : "";
+  if (over) $("lobbyResult").innerHTML += `<ol class="podium">${over.map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts<br><span class="small">${esc(p.title)}</span></li>`).join("")}</ol>`;
 }
 
 let lastEnd = null;
@@ -169,8 +187,11 @@ function onStart(m) {
   $("stealBtn").classList.toggle("hidden", !thief);
   $("flashBtn").classList.toggle("hidden", thief);
   $("tip").textContent = thief
-    ? "Touche pour marcher. Touche deux fois pour courir (ça fait du bruit !)."
-    : "Touche pour te déplacer. Parlez-vous pour piéger le voleur !";
+    ? "Dessine ton chemin avec le doigt. Les gardes attendent 6 secondes !"
+    : "Dessine ton chemin avec le doigt. Parlez-vous !";
+  for (const b of document.querySelectorAll(".thiefOnly")) b.classList.toggle("hidden", !thief);
+  for (const b of document.querySelectorAll(".guardOnly")) b.classList.toggle("hidden", thief);
+  running = false; aim = null; plan = false; stroke = null; introUntil = performance.now() + 7000;
   show("play");
   requestWakeLock();
 }
@@ -183,17 +204,34 @@ function onState(m) {
   $("ptimer").textContent = fmt(m.timeLeft);
   const you = m.you;
   if (!you) return;
+  if (aim && !canAim(you)) aim = null;
+  $("lives").textContent = you.role === "thief" ? "💨".repeat(Math.min(you.smokes, 3)) + (you.smokes > 3 ? `+${you.smokes - 3}` : "") : "";
+  const tip = tipFor(m, you);
+  if (tip) $("tip").textContent = tip;
   if (you.role === "thief") {
+    running = you.running;
+    $("runBtn").classList.toggle("on", you.running);
+    $("runBtn").textContent = you.running ? "🏃 Tu cours" : "🏃 Courir";
+    $("coinBtn").disabled = you.coins <= 0;
+    $("coinBtn").classList.toggle("on", aim === "coin");
+    $("coinBtn").textContent = aim === "coin" ? "Annuler" : `🪙 Pièce (${you.coins})`;
+    $("hideBtn").disabled = !you.canHide && !you.hidden;
+    $("hideBtn").textContent = you.hidden ? `Sortir (${you.hideLeft} s)` : "🚪 Se cacher";
     $("stealBtn").disabled = !you.canSteal && !you.stealing;
     $("stealBar").style.width = `${Math.round(you.stealProgress * 100)}%`;
-    if (m.exitOpen) $("tip").textContent = "Tout est volé ! Cours vers la sortie verte.";
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);
   } else {
     if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
     if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
-    $("flashBtn").disabled = you.flashCd > 0;
+    const p = POWERS[you.power];
+    $("powerBtn").disabled = you.powerCd > 0 || you.stunned > 0;
+    $("powerBtn").classList.toggle("on", !!aim);
+    $("powerBtn").textContent = aim ? "Annuler" : `${p.icon} ${p.name}${you.powerCd ? ` ${you.powerCd} s` : ""}`;
+    $("searchBtn").disabled = !you.canSearch || you.stunned > 0;
+    $("searchBtn").textContent = you.searchProgress ? `Fouille ${Math.round(you.searchProgress * 100)} %` : "🚪 Fouiller";
+    $("flashBtn").disabled = you.flashCd > 0 || you.stunned > 0;
     $("flashBtn").textContent = you.flashLeft > 0 ? "🔦 Allumée !" : you.flashCd > 0 ? `🔦 ${you.flashCd} s` : "🔦 Lampe";
   }
 }
@@ -216,22 +254,103 @@ function onEnd(m) {
   }, 2500);
 }
 
+let running = false; // bouton « Courir »
+let aim = null; // "coin", "camera" ou "locksmith" : le prochain toucher vise au lieu de tracer
+let plan = false; // tout le plan affiché, au lieu de la vue rapprochée
+let introUntil = 0;
+
+function canAim(you) {
+  return you.role === "thief" ? you.coins > 0 && !you.hidden : you.powerCd === 0 && you.stunned === 0;
+}
+
+function tipFor(m, you) {
+  if (aim === "coin") return "Touche l'endroit où lancer la pièce, dans le cercle.";
+  if (aim) return POWERS[aim].tip;
+  if (you.role === "thief") {
+    if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
+    if (you.spotted) return "Ils te voient ! Cours !";
+    if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
+    if (performance.now() < introUntil) return null;
+    if (you.accomplice) return `Ton complice secret : ${you.accomplice}.`;
+    return `Vole ${m.artsNeeded} œuvres, puis fuis.`;
+  }
+  if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
+  if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
+  if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
+  return "Dessine ton chemin avec le doigt. Parlez-vous !";
+}
+
 function alertBanner(text) {
   $("tip").textContent = text;
 }
 
 // ----- Contrôles -----
 const renderer = createRenderer($("pmap"));
-let lastTap = { t: 0, x: 0, y: 0 };
-$("pmap").addEventListener("pointerdown", (e) => {
-  if (!map || !conn) return;
+const pmap = $("pmap");
+let stroke = null; // { id, points: tout le trait, pending: pas encore envoyé, started, focus }
+
+const round1 = (v) => Math.round(v * 10) / 10;
+
+/** Envoie le bout de trait dessiné depuis le dernier envoi : le personnage part sans attendre la fin du geste. */
+function flushStroke() {
+  if (!stroke?.pending.length) return;
+  conn.send({ t: "path", pts: stroke.pending.flat(), more: stroke.started });
+  stroke.started = true;
+  stroke.pending = [];
+}
+setInterval(flushStroke, 200);
+
+pmap.addEventListener("pointerdown", (e) => {
+  if (!map || !conn || stroke) return;
   e.preventDefault();
   const p = renderer.toTile(e.clientX, e.clientY);
-  const now = performance.now();
-  const dbl = now - lastTap.t < 350 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 1.5;
-  lastTap = { t: now, x: p.x, y: p.y };
-  conn.send({ t: "move", x: p.x, y: p.y, run: dbl });
+  if (aim) {
+    conn.send({ t: aim === "coin" ? "coin" : "power", x: p.x, y: p.y });
+    aim = null;
+    return;
+  }
+  try { pmap.setPointerCapture(e.pointerId); } catch {}
+  const pt = [round1(p.x), round1(p.y)];
+  // Le plan reste immobile sous le doigt pendant tout le geste.
+  stroke = { id: e.pointerId, points: [pt], pending: [pt], started: false, focus: focusNow() };
 });
+pmap.addEventListener("pointermove", (e) => {
+  if (stroke?.id !== e.pointerId) return;
+  const p = renderer.toTile(e.clientX, e.clientY);
+  const last = stroke.points[stroke.points.length - 1];
+  if (Math.hypot(p.x - last[0], p.y - last[1]) < 0.4) return;
+  const pt = [round1(p.x), round1(p.y)];
+  stroke.points.push(pt);
+  stroke.pending.push(pt);
+  if (stroke.pending.length >= 30) flushStroke();
+});
+for (const ev of ["pointerup", "pointercancel"]) pmap.addEventListener(ev, (e) => {
+  if (stroke?.id !== e.pointerId) return;
+  flushStroke();
+  stroke = null;
+});
+
+$("runBtn").onclick = () => conn.send({ t: "run", on: !running });
+$("coinBtn").onclick = () => { aim = aim ? null : "coin"; };
+$("hideBtn").onclick = () => conn.send({ t: "hide" });
+$("searchBtn").onclick = () => conn.send({ t: "searchStart" });
+$("powerBtn").onclick = () => {
+  const power = state?.you?.power;
+  if (power === "dog") conn.send({ t: "power" });
+  else aim = aim ? null : power;
+};
+$("planBtn").onclick = () => { plan = !plan; };
+$("corruptBox").onchange = (e) => conn.send({ t: "corrupt", on: e.target.checked });
+
+/** Sur un petit écran, la vue suit le joueur ; elle s'élargit pour viser. */
+const COMFORT = 17; // pixels par case en dessous desquels le plan entier est trop petit
+let zoomable = false;
+function focusNow() {
+  zoomable = !!map && renderer.wholeTile(map) < COMFORT;
+  if (!zoomable || plan || (aim && aim !== "coin")) return null;
+  const me = thiefId === pid ? state?.thief : state?.guards.find((g) => g.id === pid);
+  return me && { x: me.x, y: me.y, size: aim === "coin" ? 21 : 15 };
+}
 
 const steal = $("stealBtn");
 steal.addEventListener("pointerdown", (e) => { e.preventDefault(); conn.send({ t: "stealStart" }); });
@@ -241,7 +360,13 @@ $("flashBtn").onclick = () => conn.send({ t: "flash" });
 
 function frame() {
   if (!$("play").classList.contains("hidden")) {
-    renderer.draw({ map, state, config, youId: pid, thiefIsYou: thiefId === pid });
+    const focus = stroke ? stroke.focus : focusNow();
+    $("planBtn").classList.toggle("hidden", !zoomable || !!aim);
+    $("planBtn").textContent = plan ? "🔍 Près de moi" : "🗺️ Tout le plan";
+    const me = thiefId === pid ? state?.thief : state?.guards.find((g) => g.id === pid);
+    // Pendant le geste : le trait du doigt. Ensuite : le chemin retenu par le serveur.
+    const line = stroke && stroke.points.length > 1 ? stroke.points : state?.you?.path;
+    renderer.draw({ map, state, config, youId: pid, thiefIsYou: thiefId === pid, focus, aim, path: me && line?.length ? [[me.x, me.y], ...line] : null });
   }
   requestAnimationFrame(frame);
 }

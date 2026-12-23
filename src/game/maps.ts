@@ -1,7 +1,7 @@
 // Cartes du jeu, dessinées en ASCII.
 //   #  mur          .  sol
 //   A  œuvre d'art  E  sortie (sur un bord ; plusieurs possibles)
-//   T  départ du voleur
+//   T  départ possible du voleur (tiré au sort)
 //   G  départ possible d'un garde (réutilisés si plus de gardes que de G)
 //   D  passage muni d'une grille, que le serrurier peut fermer
 //   C  placard où le voleur peut se cacher
@@ -27,7 +27,7 @@ export interface ParsedMap {
   rows: string[];
   arts: Tile[];
   exits: Tile[];
-  thiefSpawn: Tile;
+  thiefSpawns: Tile[];
   guardSpawns: Tile[];
   doors: Tile[];
   closets: Tile[];
@@ -43,7 +43,7 @@ export const MAPS: MapDef[] = [
       "#C.....V#.......#...V...#......C#",
       "#...##..#...A...#.......#..##...#",
       "#..A....D...........#...D....A..#",
-      "#.......#...#.G.....G...#.......#",
+      "#.....T.#...#.G.....G...#.......#",
       "#.......#C.............C#V......#",
       "##D####D#####D#####D#####D####D##",
       "#...............G...............#",
@@ -55,7 +55,7 @@ export const MAPS: MapDef[] = [
       "#.........#V.........C#.........#",
       "#.........#.....A.....#....G....#",
       "#..T..##..D..#.....#..D...#..A..#",
-      "#.........#.....#.....#...#.....#",
+      "#.........#.....#.....#...#....T#",
       "#C........#....C#.....#V.......C#",
       "#####E###########################",
     ],
@@ -66,7 +66,7 @@ export const MAPS: MapDef[] = [
     rows: [
       "##############E##################",
       "#.........V#C.......#..........C#",
-      "#..A.......#........D...........#",
+      "#..A.....T.#........D...........#",
       "#....##....#...#.A..#...G##.A...#",
       "#..........D..G.....#...........#",
       "#C.........#V.......#C........V.#",
@@ -80,7 +80,7 @@ export const MAPS: MapDef[] = [
       "#........#C.......#......#V....C#",
       "#........#........D...#..#....G.#",
       "#...T.#..#...##...#..A...#..#A..#",
-      "#.....#..D........#......D..#...#",
+      "#.....#..D........#......D..#.T.#",
       "#........#.......C#V.....#C.....#",
       "#################################",
     ],
@@ -96,14 +96,14 @@ export function parseMap(def: MapDef): ParsedMap {
   const doors: Tile[] = [];
   const closets: Tile[] = [];
   const cameras: Tile[] = [];
-  let thiefSpawn: Tile | null = null;
+  const thiefSpawns: Tile[] = [];
 
   def.rows.forEach((row, y) => {
     if (row.length !== w) throw new Error(`${def.id}: ligne ${y} de longueur ${row.length}, attendu ${w}`);
     [...row].forEach((c, x) => {
       if (c === "A") arts.push({ x, y });
       else if (c === "E") exits.push({ x, y });
-      else if (c === "T") thiefSpawn = { x, y };
+      else if (c === "T") thiefSpawns.push({ x, y });
       else if (c === "G") guardSpawns.push({ x, y });
       else if (c === "D") doors.push({ x, y });
       else if (c === "C") closets.push({ x, y });
@@ -113,12 +113,12 @@ export function parseMap(def: MapDef): ParsedMap {
   });
 
   if (exits.length === 0) throw new Error(`${def.id}: pas de sortie`);
-  if (!thiefSpawn) throw new Error(`${def.id}: pas de départ voleur`);
+  if (thiefSpawns.length === 0) throw new Error(`${def.id}: pas de départ voleur`);
   if (guardSpawns.length === 0) throw new Error(`${def.id}: pas de départ garde`);
   if (arts.length === 0) throw new Error(`${def.id}: pas d'œuvre`);
 
   const rows = def.rows.map((r) => r.replace(/[DCV]/g, "."));
-  return { id: def.id, name: def.name, w, h, rows, arts, exits, thiefSpawn, guardSpawns, doors, closets, cameras };
+  return { id: def.id, name: def.name, w, h, rows, arts, exits, thiefSpawns, guardSpawns, doors, closets, cameras };
 }
 
 export function isWalkable(map: ParsedMap, x: number, y: number): boolean {

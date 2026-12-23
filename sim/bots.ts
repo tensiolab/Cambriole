@@ -264,7 +264,7 @@ export class GuardBot implements Bot {
     if (p.alarm) {
       // L'alarme sonne : on se répartit les sorties à voix haute.
       const exits = p.openExits.map(mid)
-        .map((e) => ({ e, c: f.d[A.i(e)] + claims.filter((s) => s.kind === "sortie" && dist(s, e) < 1.5).length * 25 }))
+        .map((e) => ({ e, c: f.d[A.i(e)] + claims.filter((s) => s.kind === "sortie" && dist(s, e) < 1.5 && !this.closerThan(s.from, me, e, p)).length * 60 }))
         .sort((a, b) => a.c - b.c);
       const e = exits[0].e;
       if (p.now - this.lastSaid > 4) { say({ kind: "sortie", ...e }); this.lastSaid = p.now; }
@@ -356,6 +356,12 @@ export class GuardBot implements Bot {
     const A = this.atlas;
     const spots = (p.alarm ? p.openExits : A.m.doors).map(mid).sort((a, b) => dist(a, p.thief!) - dist(b, p.thief!));
     return spots[Math.min(rank - 1, spots.length - 1)] ?? p.thief!;
+  }
+
+  /** Deux gardes annoncent la même sortie : le plus proche la garde, l'autre change. */
+  private closerThan(other: string, me: Pt, e: Pt, p: Percept) {
+    const o = p.guards.find((g) => g.id === other);
+    return !o || dist(me, e) < dist(o, e) || (dist(me, e) === dist(o, e) && this.id < other);
   }
 
   private lockNear(t: Pt, guards: Pt[], send: Send) {

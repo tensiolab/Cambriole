@@ -38,7 +38,7 @@ test("la télé reste muette pendant que le voleur marche ou est en train de vol
   const { g, heard, run, nextToArt, mood } = setup();
   run(0.3);
   const before = mood();
-  g.command("thief-1", { t: "path", pts: [g.map!.thiefSpawn.x + 0.5, g.map!.thiefSpawn.y + 0.5] });
+  g.command("thief-1", { t: "path", pts: [g.map!.thiefSpawns[0].x + 0.5, g.map!.thiefSpawns[0].y + 0.5] });
   run(1);
   nextToArt(0);
   g.command("thief-1", { t: "stealStart" });
