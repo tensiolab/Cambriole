@@ -13,7 +13,7 @@ npm run dev          # lance le serveur local sur le port 8787, visible sur le W
 1. Trouve l'adresse IP locale de ton ordi (ex. `192.168.1.42`).
 2. Sur la télé (ou l'ordi branché en HDMI) : `http://192.168.1.42:8787/tv`
 3. Sur les téléphones (même Wi-Fi) : scanne le code QR affiché à la télé.
-4. Le premier joueur arrivé (👑) lance la partie.
+4. Le premier joueur arrivé (★) lance la partie.
 
 ## Mettre en ligne sur Cloudflare
 
@@ -62,7 +62,10 @@ src/game/      logique pure (aucun réseau) — portable vers un autre serveur o
   scores.ts    points, podium et titres
 src/room.ts    Durable Object = une salle : relie les WebSockets à la logique
 src/worker.ts  routes /api/new et /ws/:code, sert le dossier public/
-public/        tv.html (écran télé), index.html (manette), render.js (dessin)
+public/        tv.html (écran télé), index.html (manette), render.js (carte, lumières)
+  images.js    chargement des images, uniforme des gardes repeint à la couleur du joueur
+  images/      personnages (profil, face, dos), œuvres, objets, textures et fonds
+  fonts/       Rakkas et Patrick Hand (licence SIL OFL)
   synth.js     tous les bruitages et la musique, fabriqués par le navigateur (aucun fichier audio)
   tv-sounds.js quels sons la télé joue, selon ce qu'elle affiche
   sound.js     déblocage du son, volumes et boutons
@@ -74,6 +77,13 @@ Le serveur décide de tout et n'envoie à la télé et aux gardes la position du
 que lorsqu'il est repéré : impossible de tricher en regardant le code de la page.
 
 Réglages (vitesses, durées, portées) : objet `CONFIG` au début de `src/game/engine.ts`.
+
+## Style visuel
+
+Vieux musée d'art français, la nuit, en bande dessinée franco-belge. Les images de `public/images/` viennent de Midjourney,
+puis ont été découpées et mises à la même taille et aux mêmes couleurs. Les textes sont dans des cartouches.
+Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clair de lune) est assemblé
+à partir du plan de la carte : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
 
 ## Sons et musique
 

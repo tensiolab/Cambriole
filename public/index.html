@@ -3,76 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0c14">
+<meta name="theme-color" content="#14141f">
 <title>Cambriole</title>
 <link rel="stylesheet" href="/style.css">
 <style>
   body { overscroll-behavior: none; }
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); gap: 14px; }
-  .center { justify-content: center; }
-  label { font-weight: 600; opacity: 0.8; font-size: 0.9rem; }
-  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 800; font-size: 1.4rem; }
-  .soundBtn { padding: 6px 10px; background: #1c1f2e; font-size: 1rem; line-height: 1; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); gap: 10px; overflow-y: auto; }
+  label { font-size: 1.05rem; }
+  a { color: var(--or); }
+
+  #join { background: linear-gradient(rgba(20,20,31,0) 38%, var(--nuit) 56%), url("/images/titre.webp") 57% 0 / auto 58% no-repeat; }
+  #join h1 { font-size: 4.4rem; text-align: center; }
+  #join .ciel { flex: 1 1 160px; }
+  #join p { margin: 6px 0 0; }
+  #join button { margin-top: 6px; }
+  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 1.5rem; }
+
+  #lobby { background: linear-gradient(rgba(13,13,20,0.7), var(--nuit) 70%), url("/images/salle.webp") 60% 0 / auto 100% no-repeat; }
+  #lobby h1 { font-size: 2.2rem; white-space: nowrap; }
   .titleRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .small { font-size: 0.85rem; opacity: 0.7; }
-  a { color: #ffd54f; }
-  #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
-    grid-template-areas: "top" "rotate" "map" "tip" "actions"; }
+  #lobbyCode { font: 700 1.2rem Arial, Helvetica, sans-serif; color: var(--encre); background: var(--creme); padding: 5px 10px; letter-spacing: 0.1em; vertical-align: middle; -webkit-text-stroke: 0; }
+  #lobby .players { gap: 14px 10px; }
+  #lobby .players li { width: calc(25% - 8px); }
+  #lobby .players .figurine { height: 104px; }
+  #lobby .players span { max-width: 100%; font-size: 0.9rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
+  #lobbyHint { margin: 0; }
+  #lobbyResult .result { display: flex; align-items: center; gap: 14px; }
+  #lobbyResult .figurine { height: 96px; }
+
+  #play { padding: 0; gap: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto auto;
+    grid-template-areas: "top" "rotate" "map" "tip" "actions"; overflow: hidden; }
   #play.hidden { display: none; }
-  #top { grid-area: top; } #tip { grid-area: tip; } #actions { grid-area: actions; }
-  #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 0.85rem; color: #ffd54f; }
+  #top { grid-area: top; } #mapWrap { grid-area: map; position: relative; min-height: 0; } #tip { grid-area: tip; } #actions { grid-area: actions; }
+  #rotate { grid-area: rotate; margin: 0; padding: 0 14px 6px; text-align: center; font-size: 1rem; }
+  #top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 14px 8px; }
+  /* Rôle : le visage du personnage dans une petite case */
+  #role { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; padding-right: 12px; color: var(--encre); background: var(--creme); height: 50px; overflow: hidden; white-space: nowrap; }
+  #role .figurine { width: 50px; height: 50px; object-fit: cover; background: #6f9db1; border-right: 3px solid var(--encre); }
+  #role.thief .figurine { object-view-box: inset(0% 28% 72% 30%); background: #a34a2a; }
+  #role.guard .figurine { object-view-box: inset(0% 34% 75% 34%); }
+  #ptimer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 1.7rem; line-height: 50px; height: 50px; padding: 3px 12px 0; background: var(--creme); color: var(--encre); }
+  .soundBtn { padding: 0; width: 50px; height: 50px; display: grid; place-items: center; background: none; border-color: var(--creme); color: var(--creme); box-shadow: none; }
+  .soundBtn:active:not(:disabled) { transform: none; box-shadow: none; }
+  .soundBtn svg { width: 26px; height: 26px; }
+  #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
+  #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--creme); color: var(--encre); padding: 6px 10px; }
+  #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
+  #actions { flex-wrap: wrap; }
+  #actions button { flex: 1 1 42%; font-size: clamp(0.95rem, 4.6vmin, 1.25rem); white-space: nowrap; padding: 13px 4px 11px; position: relative; overflow: hidden; }
+  #actions button.on { background: var(--creme); }
+  #planBtn { position: absolute; right: 8px; bottom: 12px; padding: 7px 10px 5px; font-size: 1rem; background: var(--creme); }
+  #lives { position: absolute; left: 8px; top: 6px; font-size: 1rem; white-space: nowrap; color: var(--encre); background: var(--creme); }
+  #lives:empty { display: none; }
+  .check { display: flex; gap: 10px; align-items: center; }
+  .check input { width: 26px; height: 26px; flex: none; }
+  .podium { margin: 10px 0 0; padding-left: 2em; } .podium li { margin: 5px 0; } .podium b { font-size: 1.15rem; }
+  .podium small { display: block; font-size: 0.95rem; }
+  #stealBtn:not(:disabled) { background: var(--orange); }
+  #stealBar { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--creme); border-top: 2px solid var(--encre); width: 0; }
   @media (orientation: landscape) {
-    #play { grid-template-columns: 1fr 210px; grid-template-rows: auto minmax(0,1fr) auto;
+    #play { grid-template-columns: minmax(0,1fr) 210px; grid-template-rows: auto minmax(0,1fr) auto;
       grid-template-areas: "map top" "map tip" "map actions"; }
     #rotate { display: none; }
-    #top { flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+    #top { flex-wrap: wrap; }
+    #role { width: 100%; }
     #tip { align-self: center; }
-    #pmap { height: 100%; }
+    #ptimer { flex: 1; text-align: center; }
+    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: center; background: linear-gradient(90deg, rgba(20,20,31,0) 30%, var(--nuit) 50%), url("/images/titre.webp") 0 100% / auto 115% no-repeat; background-position-x: 0, -36vw; }
+    #join .ciel { display: none; }
+    #join h1 { position: fixed; left: 3vw; bottom: 3vh; font-size: 3.4rem; }
+    #join p { font-size: 0.95rem; }
+    #join > :not(h1) { grid-column: 2; }
   }
-  #top { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 10px; font-weight: 800; }
-  #role { padding: 6px 12px; border-radius: 999px; }
-  #role.thief { background: #e53935; }
-  #role.guard { background: #1976d2; }
-  #ptimer { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
-  #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
-  #actions { padding: 10px 14px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
-  #actions { flex-wrap: wrap; }
-  #actions button { flex: 1 1 42%; font-size: clamp(0.8rem, 3.8vmin, 1.05rem); white-space: nowrap; padding: 14px 4px; position: relative; overflow: hidden; }
-  #actions button.on { outline: 3px solid #fff; background: #ff8a65; }
-  #mapWrap { grid-area: map; position: relative; min-height: 0; }
-  #planBtn { position: absolute; right: 8px; bottom: 8px; padding: 8px 12px; font-size: 0.9rem; background: rgba(28,31,46,0.9); color: #ffd54f; }
-  #lives { font-size: 0.95rem; font-weight: 700; }
-  .check { display: flex; gap: 10px; align-items: center; opacity: 1; }
-  .check input { width: 22px; height: 22px; }
-  .podium { margin: 0; padding-left: 1.4em; } .podium li { margin: 6px 0; }
-  #stealBar { position: absolute; left: 0; bottom: 0; height: 6px; background: #e53935; width: 0; }
-  #tip { font-size: 0.85rem; opacity: 0.75; text-align: center; padding: 0 14px; min-height: 1.2em; }
-  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 8px #e53935; opacity: 0; transition: opacity 0.15s; }
+  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--orange); opacity: 0; transition: opacity 0.15s; }
   #spotted.on { opacity: 1; }
 </style>
 </head>
 <body>
   <!-- Rejoindre -->
-  <section id="join" class="screen center">
-    <h1><span class="brand">CAMBRIOLE</span></h1>
+  <section id="join" class="screen">
+    <h1><span class="brand">Cambriole</span></h1>
+    <div class="ciel"></div>
     <label for="codeInput">Code de la salle (affiché à la télé)</label>
     <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
     <label for="nameInput">Ton nom</label>
     <input id="nameInput" maxlength="16" autocomplete="nickname">
     <button id="joinBtn">Rejoindre</button>
-    <p class="small">Pas encore de salle ? Ouvre <a href="/tv">l'écran télé</a> sur la télé ou un ordinateur branché dessus.</p>
+    <p>Pas encore de salle ? Ouvre <a href="/tv">l'écran télé</a> sur la télé ou un ordinateur branché dessus.</p>
   </section>
 
   <!-- Lobby -->
   <section id="lobby" class="screen hidden">
     <div class="titleRow">
-      <h1><span class="brand">CAMBRIOLE</span> <span class="small" id="lobbyCode"></span></h1>
+      <h1><span class="brand">Cambriole</span> <span id="lobbyCode"></span></h1>
       <button class="soundBtn" aria-label="Son du téléphone"></button>
     </div>
     <div id="lobbyResult"></div>
     <label>Joueurs</label>
     <ul class="players" id="lobbyPlayers"></ul>
-    <p id="lobbyHint" class="small"></p>
+    <p id="lobbyHint" class="cartouche"></p>
     <label id="corruptRow" class="check hidden"><input type="checkbox" id="corruptBox"><span>Un garde corrompu aide le voleur en secret</span></label>
     <div style="flex:1"></div>
     <button id="startBtn" class="hidden">Lancer la partie</button>
@@ -80,24 +109,25 @@
 
   <!-- En partie -->
   <section id="play" class="screen hidden">
-    <div id="top"><span id="role"></span><span id="lives"></span><button class="soundBtn" aria-label="Son du téléphone"></button><span id="ptimer"></span></div>
-    <p id="rotate">↻ À l'horizontale, tu vois tout le plan</p>
-    <div id="mapWrap"><canvas id="pmap"></canvas><button id="planBtn" class="hidden"></button></div>
+    <div id="top"><span id="role"></span><button class="soundBtn" aria-label="Son du téléphone"></button><span id="ptimer"></span></div>
+    <p id="rotate">À l'horizontale, tu vois tout le plan</p>
+    <div id="mapWrap"><canvas id="pmap"></canvas><span id="lives" class="cartouche"></span><button id="planBtn" class="hidden"></button></div>
     <p id="tip"></p>
     <div id="actions">
       <button id="stealBtn" class="hidden">Voler (maintenir)<span id="stealBar"></span></button>
-      <button id="runBtn" class="thiefOnly">🏃 Courir</button>
-      <button id="coinBtn" class="thiefOnly">🪙 Pièce</button>
-      <button id="hideBtn" class="thiefOnly">🚪 Se cacher</button>
-      <button id="flashBtn" class="hidden">🔦 Lampe</button>
+      <button id="runBtn" class="thiefOnly">Courir</button>
+      <button id="coinBtn" class="thiefOnly">Pièce</button>
+      <button id="hideBtn" class="thiefOnly">Se cacher</button>
+      <button id="flashBtn" class="hidden">Lampe</button>
       <button id="powerBtn" class="guardOnly"></button>
-      <button id="searchBtn" class="guardOnly">🚪 Fouiller</button>
+      <button id="searchBtn" class="guardOnly">Fouiller un placard</button>
     </div>
   </section>
   <div id="spotted"></div>
 
 <script type="module">
 import { createRenderer, connect, POWERS, REASONS } from "/render.js";
+import { COLORS, figurine, habiller, hautParleurSVG } from "/images.js";
 import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -112,7 +142,7 @@ const sound = createSound({ reverb: false });
 const soundButtons = document.querySelectorAll(".soundBtn");
 for (const b of soundButtons) b.onclick = () => sound.toggle("effects");
 sound.onChange(() => {
-  for (const b of soundButtons) b.textContent = sound.prefs.effects ? "🔊" : "🔇";
+  for (const b of soundButtons) b.innerHTML = hautParleurSVG(sound.prefs.effects);
 });
 
 let pid = store.get("cambriole.pid");
@@ -157,12 +187,15 @@ function onMessage(m) {
   else if (m.t === "end") onEnd(m);
 }
 
+let myColor = 0;
 let endShowing = false, pendingLobby = null;
 function onLobby(m) {
   // Juste après la fin, on laisse le résultat affiché quelques secondes.
+  myColor = m.players.find((p) => p.id === pid)?.color ?? myColor;
   if (endShowing) { pendingLobby = m; return; }
   show("lobby");
-  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${p.id === m.hostId ? " 👑" : ""}${m.lastResult ? ` · ${p.score}` : ""}</li>`).join("");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${figurine("garde-face", COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}${m.lastResult ? ` ${p.score} pts` : ""}</span></li>`).join("");
+  habiller($("lobbyPlayers"));
   const isHost = m.hostId === pid;
   $("startBtn").classList.toggle("hidden", !isHost);
   $("startBtn").disabled = !m.canStart;
@@ -172,23 +205,25 @@ function onLobby(m) {
   $("corruptBox").checked = m.corrupt.on;
   $("lobbyHint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
-    : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte 👑 lance la partie.");
+    : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte ★ lance la partie.");
   const r = m.lastResult;
-  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span class="small">${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.${r.corruptName ? ` ${esc(r.corruptName)} était corrompu !` : ""}</span></div>` : "";
-  if (over) $("lobbyResult").innerHTML += `<ol class="podium">${over.map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts<br><span class="small">${esc(p.title)}</span></li>`).join("")}</ol>`;
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${figurine(r.winner === "thief" ? "voleur" : "garde-portrait")}<div>${REASONS[r.reason]}<br>${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.${r.corruptName ? ` ${esc(r.corruptName)} était corrompu !` : ""}</div></div>` : "";
+  if (over) $("lobbyResult").innerHTML += `<ol class="podium">${over.map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts<small>${esc(p.title)}</small></li>`).join("")}</ol>`;
+  habiller($("lobbyResult"));
 }
 
 let lastEnd = null;
 function onStart(m) {
   map = m.map; config = m.config; thiefId = m.thiefId; state = null; lastEnd = null;
   const thief = m.thiefId === pid;
-  $("role").textContent = thief ? "🤫 Tu es le voleur" : "🛡️ Tu es garde";
+  $("role").innerHTML = thief ? `${figurine("voleur")}Tu es le voleur` : `${figurine("garde", COLORS[myColor % COLORS.length])}Tu es garde`;
+  habiller($("role"));
   $("role").className = thief ? "thief" : "guard";
   $("stealBtn").classList.toggle("hidden", !thief);
   $("flashBtn").classList.toggle("hidden", thief);
   $("tip").textContent = thief
-    ? "Dessine ton chemin avec le doigt. Les gardes attendent 6 secondes !"
-    : "Dessine ton chemin avec le doigt. Parlez-vous !";
+    ? "Dessine ton chemin avec le doigt. Les gardes attendent 6 secondes !"
+    : "Dessine ton chemin avec le doigt. Parlez-vous !";
   for (const b of document.querySelectorAll(".thiefOnly")) b.classList.toggle("hidden", !thief);
   for (const b of document.querySelectorAll(".guardOnly")) b.classList.toggle("hidden", thief);
   running = false; aim = null; plan = false; stroke = null; introUntil = performance.now() + 7000;
@@ -205,18 +240,18 @@ function onState(m) {
   const you = m.you;
   if (!you) return;
   if (aim && !canAim(you)) aim = null;
-  $("lives").textContent = you.role === "thief" ? "💨".repeat(Math.min(you.smokes, 3)) + (you.smokes > 3 ? `+${you.smokes - 3}` : "") : "";
+  $("lives").textContent = you.role === "thief" && you.smokes ? `Fumigènes : ${you.smokes}` : "";
   const tip = tipFor(m, you);
   if (tip) $("tip").textContent = tip;
   if (you.role === "thief") {
     running = you.running;
     $("runBtn").classList.toggle("on", you.running);
-    $("runBtn").textContent = you.running ? "🏃 Tu cours" : "🏃 Courir";
+    $("runBtn").textContent = you.running ? "Tu cours !" : "Courir";
     $("coinBtn").disabled = you.coins <= 0;
     $("coinBtn").classList.toggle("on", aim === "coin");
-    $("coinBtn").textContent = aim === "coin" ? "Annuler" : `🪙 Pièce (${you.coins})`;
+    $("coinBtn").textContent = aim === "coin" ? "Annuler" : `Pièce (${you.coins})`;
     $("hideBtn").disabled = !you.canHide && !you.hidden;
-    $("hideBtn").textContent = you.hidden ? `Sortir (${you.hideLeft} s)` : "🚪 Se cacher";
+    $("hideBtn").textContent = you.hidden ? `Sortir (${you.hideLeft} s)` : "Se cacher";
     $("stealBtn").disabled = !you.canSteal && !you.stealing;
     $("stealBar").style.width = `${Math.round(you.stealProgress * 100)}%`;
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
@@ -225,14 +260,13 @@ function onState(m) {
   } else {
     if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
     if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
-    const p = POWERS[you.power];
     $("powerBtn").disabled = you.powerCd > 0 || you.stunned > 0;
     $("powerBtn").classList.toggle("on", !!aim);
-    $("powerBtn").textContent = aim ? "Annuler" : `${p.icon} ${p.name}${you.powerCd ? ` ${you.powerCd} s` : ""}`;
+    $("powerBtn").textContent = aim ? "Annuler" : `${POWERS[you.power].name}${you.powerCd ? ` ${you.powerCd} s` : ""}`;
     $("searchBtn").disabled = !you.canSearch || you.stunned > 0;
-    $("searchBtn").textContent = you.searchProgress ? `Fouille ${Math.round(you.searchProgress * 100)} %` : "🚪 Fouiller";
+    $("searchBtn").textContent = you.searchProgress ? `Fouille ${Math.round(you.searchProgress * 100)} %` : "Fouiller un placard";
     $("flashBtn").disabled = you.flashCd > 0 || you.stunned > 0;
-    $("flashBtn").textContent = you.flashLeft > 0 ? "🔦 Allumée !" : you.flashCd > 0 ? `🔦 ${you.flashCd} s` : "🔦 Lampe";
+    $("flashBtn").textContent = you.flashLeft > 0 ? "Allumée !" : you.flashCd > 0 ? `Lampe ${you.flashCd} s` : "Lampe";
   }
 }
 
@@ -245,7 +279,7 @@ function onEnd(m) {
   const won = (r.winner === "thief") === iWasThief;
   // Après le bruitage de fin de la télé, pour ne pas le couvrir.
   if (r.reason !== "abandoned") sound.play(won ? "win" : "lose", { after: 2.2 });
-  alertBanner(`${won ? "🎉 Gagné !" : "😩 Perdu…"} ${REASONS[r.reason]}`);
+  alertBanner(`${won ? "Gagné !" : "Perdu…"} ${REASONS[r.reason]}`);
   endShowing = true;
   setTimeout(() => {
     endShowing = false;
@@ -268,16 +302,15 @@ function tipFor(m, you) {
   if (aim) return POWERS[aim].tip;
   if (you.role === "thief") {
     if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
-    if (you.spotted) return "Ils te voient ! Cours !";
-    if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
-    if (performance.now() < introUntil) return null;
+    if (you.spotted) return "Ils te voient ! Cours !";
+    if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
     if (you.accomplice) return `Ton complice secret : ${you.accomplice}.`;
     return `Vole ${m.artsNeeded} œuvres, puis fuis.`;
   }
-  if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
-  if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
-  if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
-  return "Dessine ton chemin avec le doigt. Parlez-vous !";
+  if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
+  if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
+  if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
+  return "Dessine ton chemin avec le doigt. Parlez-vous !";
 }
 
 function alertBanner(text) {
@@ -362,7 +395,7 @@ function frame() {
   if (!$("play").classList.contains("hidden")) {
     const focus = stroke ? stroke.focus : focusNow();
     $("planBtn").classList.toggle("hidden", !zoomable || !!aim);
-    $("planBtn").textContent = plan ? "🔍 Près de moi" : "🗺️ Tout le plan";
+    $("planBtn").textContent = plan ? "Près de moi" : "Tout le plan";
     const me = thiefId === pid ? state?.thief : state?.guards.find((g) => g.id === pid);
     // Pendant le geste : le trait du doigt. Ensuite : le chemin retenu par le serveur.
     const line = stroke && stroke.points.length > 1 ? stroke.points : state?.you?.path;

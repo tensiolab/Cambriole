@@ -1,0 +1,60 @@
+// Images du jeu (dossier images/) et uniformes des gardes, partagés par la carte et par les pages.
+
+/** Une couleur d'uniforme par garde. */
+export const COLORS = ["#346ea5", "#c86e28", "#50824a", "#785091", "#b5506e", "#b8942a", "#2b8580", "#7d5a40"];
+
+const images = new Map();
+export function image(nom) {
+  let i = images.get(nom);
+  if (!i) {
+    i = new Image();
+    i.src = `/images/${nom}.webp`;
+    images.set(nom, i);
+  }
+  return i;
+}
+export const prete = (i) => i.complete && i.naturalWidth > 0;
+/** Le garde (vue : "", "-face" ou "-dos"), avec l'uniforme gris repeint à la couleur du joueur. */
+const uniformes = new Map();
+export function garde(couleur, vue = "") {
+  const cle = couleur + vue;
+  if (uniformes.has(cle)) return uniformes.get(cle);
+  const i = image(`garde${vue}`);
+  if (!prete(i)) return null;
+  const c = document.createElement("canvas");
+  c.width = i.naturalWidth;
+  c.height = i.naturalHeight;
+  const g = c.getContext("2d");
+  g.drawImage(i, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const cible = [1, 3, 5].map((k) => parseInt(couleur.slice(k, k + 2), 16));
+  for (let k = 0; k < d.data.length; k += 4) {
+    const max = Math.max(d.data[k], d.data[k + 1], d.data[k + 2]);
+    const min = Math.min(d.data[k], d.data[k + 1], d.data[k + 2]);
+    // Gris sombre du tissu, sans toucher au trait noir ni aux couleurs
+    if (max > 26 && max < 85 && max - min < 26 && d.data[k + 2] >= d.data[k]) for (let j = 0; j < 3; j++) d.data[k + j] = Math.min(255, (cible[j] * max) / 50);
+  }
+  g.putImageData(d, 0, 0);
+  uniformes.set(cle, c);
+  return c;
+}
+
+/** Balise d'un garde ou du voleur ; `habiller` y met l'image quand elle est chargée. */
+export const figurine = (qui, couleur = "") => `<img class="figurine" alt="" data-qui="${qui}" data-couleur="${couleur}">`;
+
+const adresses = new Map(); // couleur → image repeinte
+export async function habiller(racine) {
+  await Promise.all(["garde", "garde-face"].map((n) => image(n).decode().catch(() => {})));
+  for (const el of racine.querySelectorAll("img[data-qui]")) {
+    const { qui, couleur } = el.dataset;
+    if (!couleur) el.src = `/images/${qui}.webp`;
+    else {
+      const vue = qui.slice("garde".length), cle = couleur + vue;
+      if (!adresses.has(cle)) adresses.set(cle, garde(couleur, vue)?.toDataURL() ?? `/images/${qui}.webp`);
+      el.src = adresses.get(cle);
+    }
+  }
+}
+
+export const hautParleurSVG = (allume) =>
+  `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 15h8l10-9v28l-10-9h-8z" fill="currentColor"/><path d="${allume ? "M29 14q5 6 0 12M34 9q8 11 0 22" : "M29 15l8 10M37 15l-8 10"}"/></svg>`;
