@@ -72,7 +72,7 @@ export const CONFIG = {
   smokeRange: 3,
 
   alarmSeconds: 45, // temps restant au plus quand l'alarme sonne
-  corruptMinPlayers: 4,
+  corruptMinPlayers: 5, // à 4, un seul complice fait gagner le voleur presque à coup sûr
 };
 
 export type Power = "locksmith" | "camera" | "dog";
@@ -332,6 +332,8 @@ export class Game {
       this.corruptEnabled && ps.length >= CONFIG.corruptMinPlayers
         ? guards[Math.floor(this.rng() * guards.length)].id
         : null;
+    // Avec un complice, le voleur affronte un garde de moins : il a moins de fumigènes.
+    if (this.corruptId) this.actors.get(thief.id)!.smokesLeft = this.smokesFor(guards.length - 1);
     this.phase = "playing";
     return true;
   }

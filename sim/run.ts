@@ -21,8 +21,9 @@ if (mode !== "court") CASES.push(
   ["4 j., voleur sans cachette", { players: 4, thief: { ...FULL, hide: false } }],
   ["4 j., gardes sans talents", { players: 4, guards: { ...FULL, power: false } }],
   ["4 j., gardes sans fouille", { players: 4, guards: { ...FULL, search: false } }],
-  ["4 j., garde corrompu", { players: 4, corrupt: true }],
+  ["5 j., garde corrompu", { players: 5, corrupt: true }],
   ["6 j., garde corrompu", { players: 6, corrupt: true }],
+  ["8 j., garde corrompu", { players: 8, corrupt: true }],
   ["4 j., voleur débutant", { players: 4, thief: { ...FULL, skill: 0 } }],
   ["4 j., gardes débutants", { players: 4, guards: { ...FULL, skill: 0 } }],
 );

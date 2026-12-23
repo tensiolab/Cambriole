@@ -244,9 +244,9 @@ test("la caméra montre le voleur, le chien montre ses vieilles traces seulement
 });
 
 test("le garde corrompu aide le voleur, et personne d'autre ne le sait", () => {
-  const g = party(["Léa", "Marc", "Zoé", "Tom"], true);
+  const g = party(["Léa", "Marc", "Zoé", "Tom", "Lou"], true);
   const bad = g.corruptId!;
-  const good = ["Marc", "Zoé", "Tom"].map((n) => `joueur-${n}`).filter((p) => p !== bad);
+  const good = ["Marc", "Zoé", "Tom", "Lou"].map((n) => `joueur-${n}`).filter((p) => p !== bad);
   const t = put(g, "joueur-Léa", 3.5, 15.5);
   for (const p of good) put(g, p, 30.5, 2.5);
   put(g, bad, t.x, t.y);

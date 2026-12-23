@@ -49,7 +49,7 @@ Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
 - **Grille** : ferme un passage au voleur 9 s, les gardes passent quand même.
 
 À la dernière œuvre, **l'alarme sonne** : 45 s au plus, deux sorties tirées au sort s'ouvrent, et le bruit couvre les pas.
-Le **garde corrompu** (option de l'hôte, dès 4 joueurs) voit le voleur, gagne avec lui, et ne peut pas le capturer.
+Le **garde corrompu** (option de l'hôte, dès 5 joueurs) voit le voleur, gagne avec lui, et ne peut pas le capturer.
 Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les titres de la soirée.
 
 ## Organisation du code
