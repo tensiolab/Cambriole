@@ -8,52 +8,98 @@
 <script src="/vendor/qrcode.js"></script>
 <style>
   body { overflow: hidden; }
-  #lobby { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4vw; padding: 6vh 6vw; align-items: center; }
-  #lobby .code { font-size: 14vh; font-weight: 900; letter-spacing: 0.15em; color: #ffd54f; line-height: 1; }
-  #lobby .url { font-size: 2.6vh; opacity: 0.8; margin: 1vh 0 3vh; word-break: break-all; }
-  #qr { background: #fff; color: #1c1f2e; padding: 2vh; border-radius: 2vh; width: 34vh; height: 34vh; display: grid; place-items: center; }
-  #qr img, #qr svg { width: 100%; height: 100%; image-rendering: pixelated; }
-  #lobby h2 { font-size: 3vh; margin: 3vh 0 1.5vh; }
-  #lobby .players li { font-size: 2.6vh; }
-  #lobby .hint { font-size: 2.4vh; opacity: 0.75; margin-top: 2vh; }
-  #lobby .result { font-size: 2.6vh; margin-top: 3vh; }
+  /* Lobby : une salle du musée, mur tendu et parquet */
+  #lobby {
+    position: fixed; inset: 0; display: grid; grid-template: 15vh 48vh 1fr / 85vh 50vh; justify-content: space-between; padding: 2vh 6vw 0;
+    background:
+      linear-gradient(var(--encre), var(--encre)) 0 73vh / 100% 0.5vh no-repeat,
+      linear-gradient(#d9a05c, #d9a05c) 0 73vh / 100% 27vh no-repeat,
+      linear-gradient(var(--encre), var(--encre)) 0 63vh / 100% 0.4vh no-repeat,
+      linear-gradient(var(--boiserie), var(--boiserie)) 0 63vh / 100% 10vh no-repeat,
+      repeating-linear-gradient(90deg, var(--mur) 0 3vh, var(--mur-raye) 3vh 6vh);
+  }
+  #lobby h1 { align-self: center; font-size: 16vh; }
+  #cover { height: 48vh; width: 85vh; }
+  .cadre {
+    border: 0.5vh solid var(--encre); padding: 2.2vh; background: var(--or); position: relative;
+    box-shadow: inset 0 0 0 0.7vh #ffe08a, inset 0 0 0 1.1vh var(--or-ombre), 1vh 1.2vh 0 rgba(29,26,38,0.35);
+  }
+  .cadre::after {
+    content: ""; position: absolute; inset: -1.5vh; pointer-events: none;
+    --rosace: radial-gradient(circle, var(--or-ombre) 0 0.6vh, #ffe08a 0.65vh 1.7vh, var(--encre) 1.75vh 2.2vh, transparent 2.25vh);
+    background: var(--rosace) 0 0, var(--rosace) 100% 0, var(--rosace) 0 100%, var(--rosace) 100% 100%;
+    background-size: 4.6vh 4.6vh; background-repeat: no-repeat;
+  }
+  .cadre .case { height: 100%; border-width: 0.4vh; }
+  #inviter { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; align-items: center; gap: 2.2vh; padding-top: 1.5vh; }
+  #qr { background: #fff; width: 34vh; height: 34vh; padding: 2vh; border: 0.4vh solid var(--encre); display: grid; place-items: center; }
+  #qr svg { width: 100%; height: 100%; }
+  /* Plaque de rue émaillée */
+  .plaque {
+    background: var(--bleu); color: #fff; border: 0.4vh solid var(--encre); padding: 0.8vh 3vh 1.4vh; text-align: center;
+    box-shadow: inset 0 0 0 0.9vh var(--vert), inset 0 0 0 1.3vh #fff, 0.8vh 1vh 0 rgba(29,26,38,0.35); min-width: 42vh;
+  }
+  .plaque small { display: block; font-size: 2.6vh; padding-top: 1.4vh; line-height: 1; }
+  #lobby .code { font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 11vh; letter-spacing: 0.1em; margin-right: -0.1em; line-height: 1; }
+  #bas { grid-column: 1 / 3; display: flex; flex-direction: column; min-width: 0; }
+  #textes { display: flex; gap: 2vw; align-items: center; justify-content: space-between; margin-top: 2.4vh; font-size: 3vh; line-height: 1.15; text-wrap: balance; }
+  #textes p { margin: 0; }
+  #lobby .players { flex: 1; flex-wrap: nowrap; justify-content: center; gap: 2vw; align-items: flex-end; padding-bottom: 1vh; }
+  #lobby .players svg { width: 12vh; height: 16.8vh; }
+  #lobby .players span { font-size: 2.7vh; }
+  #lobby .result { font-size: 2.8vh; }
+
+  /* Partie : une planche avec sa grande case */
   #game { position: fixed; inset: 0; }
-  #map { position: absolute; inset: 9vh 2vw 2vh; width: 96vw; height: 89vh; }
-  #hud { position: absolute; top: 0; left: 0; right: 0; height: 9vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; font-size: 3.2vh; font-weight: 700; }
-  #timer { font-variant-numeric: tabular-nums; font-size: 4.5vh; }
-  #banner { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); background: rgba(11,12,20,0.88); padding: 3vh 5vw; border-radius: 3vh; font-size: 5vh; font-weight: 900; text-align: center; }
-  #unlock { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2; font-size: 3vh; padding: 2vh 4vh; border-radius: 2vh; animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 1.4vh rgba(255,213,79,0.25); } }
-  #soundControls { position: fixed; right: 1vw; bottom: 1.5vh; z-index: 2; display: flex; gap: 1vh; }
-  #soundControls button { font-size: 2.2vh; padding: 1vh 1.4vh; border-radius: 1.2vh; background: rgba(28,31,46,0.85); color: #eceff1; }
-  #soundControls button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+  #map { position: absolute; inset: 9.5vh 2vw 1.5vh; width: 96vw; height: 89vh; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; height: 9.5vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; font-size: 3.6vh; }
+  #hud span { min-width: 16vw; text-align: center; }
+  #hud #timer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 4.6vh; line-height: 1; padding-top: 1.7vh; background: var(--blanc); }
+  #banner {
+    position: absolute; left: 50%; top: 14vh; transform: translateX(-50%) rotate(-1.5deg); display: flex; align-items: center; gap: 3vh;
+    background: var(--cartouche); border: 0.6vh solid var(--encre); box-shadow: 1.2vh 1.4vh 0 var(--encre);
+    padding: 1.5vh 5vh; font-family: "Rakkas", Georgia, serif; font-size: 6.5vh; line-height: 1.05; max-width: 80vw;
+  }
+  #banner svg { width: 13vh; height: 18.2vh; flex: none; }
+  /* Dans la marge de la planche pendant la partie, plus grand dans le lobby */
+  #unlock { position: fixed; right: 0.8vw; bottom: 1.8vh; z-index: 2; width: 11vh; font-size: 2vh; padding: 1vh 0.8vh 0.8vh; animation: appel 1.6s ease-in-out infinite; }
+  #lobby:not(.hidden) ~ #unlock { width: 24vh; font-size: 3vh; padding: 1.6vh 1.6vh 1.2vh; }
+  @keyframes appel { 50% { background: #fff3c4; } }
+  @media (prefers-reduced-motion: reduce) { #unlock { animation: none; } }
+  #soundControls { position: fixed; right: 0.8vw; bottom: 1.8vh; z-index: 2; display: flex; flex-direction: column; gap: 1.2vh; }
+  #soundControls button { font-size: 2vh; padding: 0.9vh 1vh 0.6vh; border-width: 0.3vh; box-shadow: 0 0.4vh 0 var(--encre); }
+  #soundControls button[aria-pressed="false"] { background: #d9cfb8; text-decoration: line-through; }
 </style>
 </head>
 <body>
   <section id="lobby">
-    <div>
-      <h1><span class="brand">CAMBRIOLE</span></h1>
-      <p class="url">Sur votre téléphone, scannez le code QR ou allez sur<br><b id="joinUrl"></b></p>
-      <div class="code" id="code">····</div>
-      <h2>Joueurs</h2>
-      <ul class="players" id="players"></ul>
-      <p class="hint" id="hint">En attente de joueurs…</p>
-      <div id="lastResult"></div>
+    <h1><span class="brand">Cambriole</span></h1>
+    <div class="cadre" id="cover"><div class="case" id="coverArt"></div></div>
+    <div id="inviter">
+      <div class="cadre"><div id="qr"></div></div>
+      <div class="plaque"><small>Salle</small><div class="code" id="code">····</div></div>
     </div>
-    <div style="display:grid;place-items:center"><div id="qr"></div></div>
+    <div id="bas">
+      <div id="textes">
+        <p class="cartouche" id="hint">En attente de joueurs…</p>
+        <div id="lastResult"></div>
+        <p class="cartouche">Scannez le tableau, ou allez sur <b id="joinUrl"></b></p>
+      </div>
+      <ul class="players" id="players" aria-label="Joueurs"></ul>
+    </div>
   </section>
 
   <section id="game" class="hidden">
     <div id="hud">
-      <span id="mapName"></span>
-      <span id="stolen"></span>
-      <span id="timer"></span>
+      <span id="mapName" class="cartouche"></span>
+      <span id="stolen" class="cartouche"></span>
+      <span id="timer" class="cartouche"></span>
     </div>
     <canvas id="map"></canvas>
     <div id="banner" class="hidden"></div>
   </section>
 
-  <button id="unlock" class="hidden">🔊 Activer le son : clic ou touche OK</button>
+  <button id="unlock" class="hidden">Activer le son : clic ou touche OK</button>
   <div id="soundControls" class="hidden">
     <button id="musicBtn">Musique</button>
     <button id="effectsBtn">Sons</button>
@@ -61,6 +107,7 @@
 
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
+import { COLORS, couvertureSVG, gardeSVG, voleurSVG } from "/dessin.js";
 import { createSound } from "/sound.js";
 import { createTvSounds } from "/tv-sounds.js";
 
@@ -91,7 +138,7 @@ if (!/^[A-Z]{4}$/.test(code)) {
 
 const joinUrl = `${location.origin}/?room=${code}`;
 $("code").textContent = code;
-$("joinUrl").textContent = joinUrl;
+$("joinUrl").textContent = location.host;
 try {
   const qr = qrcode(0, "M");
   qr.addData(joinUrl);
@@ -100,6 +147,8 @@ try {
 } catch {
   $("qr").textContent = joinUrl;
 }
+
+$("coverArt").innerHTML = couvertureSVG();
 
 const renderer = createRenderer($("map"));
 let map = null, config = null, state = null, thiefName = "";
@@ -111,13 +160,13 @@ function showLobby(m) {
   sound.music("lobby");
   $("game").classList.add("hidden");
   $("lobby").classList.remove("hidden");
-  $("players").innerHTML = m.players.map((p) => `<li>${esc(p.name)}</li>`).join("");
+  $("players").innerHTML = m.players.map((p) => `<li>${gardeSVG(COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
   $("hint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
-    : `Prochain voleur : ${m.nextThief}. L'hôte lance la partie depuis son téléphone.`;
+    : `Prochain voleur : ${m.nextThief}. L'hôte ★ lance la partie.`;
   const r = m.lastResult;
   $("lastResult").innerHTML = r
-    ? `<div class="result ${r.winner}">Dernière manche : ${REASONS[r.reason]} (${esc(r.thiefName)}, ${r.stolen}/${r.total} œuvres)</div>`
+    ? `<div class="result ${r.winner}">${REASONS[r.reason]} (${r.stolen}/${r.total} œuvres)</div>`
     : "";
 }
 
@@ -141,7 +190,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
     tvSounds.reset();
     sound.music("play", { after: 1.8 });
     sound.play("start");
-    banner(`${esc(thiefName)} est le voleur !`, 2500);
+    banner(`${voleurSVG("face")}<span>${esc(thiefName)} est le voleur !</span>`, 2500);
   } else if (m.t === "state") {
     state = m;
     const { effects, mood } = tvSounds.update(m, performance.now() / 1000, map.w);
@@ -149,12 +198,12 @@ connect(`/ws/${code}?role=tv`, (m) => {
     sound.mood(mood);
     $("timer").textContent = fmt(m.timeLeft);
     const n = m.arts.filter((a) => a.stolen).length;
-    $("stolen").textContent = m.exitOpen ? "Tout est volé — la sortie est ouverte !" : `Œuvres volées : ${n}/${m.arts.length}`;
+    $("stolen").textContent = m.exitOpen ? "Tout est volé, la sortie est ouverte !" : `Œuvres volées : ${n}/${m.arts.length}`;
   } else if (m.t === "end") {
     map = m.map || map;
     replay = { trail: m.result.trail, start: performance.now() };
     state = state && { ...state, thief: null, noises: [] };
-    banner(REASONS[m.result.reason], 0);
+    banner(`${m.result.winner === "thief" ? voleurSVG("face") : gardeSVG(COLORS[0])}<span>${REASONS[m.result.reason]}</span>`, 0);
     sound.music("play", { after: 3.2 }); // la version calme accompagne le replay
     sound.play(m.result.reason);
     setTimeout(() => {

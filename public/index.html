@@ -3,68 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0c14">
+<meta name="theme-color" content="#f8efda">
 <title>Cambriole</title>
 <link rel="stylesheet" href="/style.css">
 <style>
   body { overscroll-behavior: none; }
-  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); gap: 14px; }
-  .center { justify-content: center; }
-  label { font-weight: 600; opacity: 0.8; font-size: 0.9rem; }
-  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 800; font-size: 1.4rem; }
-  .soundBtn { padding: 6px 10px; background: #1c1f2e; font-size: 1rem; line-height: 1; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); gap: 10px; overflow-y: auto; }
+  .screen h1 { font-size: 4rem; text-align: center; }
+  #lobby h1 { font-size: 2rem; white-space: nowrap; }
+  #join .case { flex: 1 1 200px; min-height: 90px; max-height: 420px; }
+  #join p { margin: 6px 0 0; }
+  #join button { margin-top: 6px; }
+  label { font-size: 1.05rem; }
+  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: "Rakkas", Georgia, serif; font-size: 1.6rem; }
+  a { color: var(--bleu); }
+  #lobbyCode { font-family: "Rakkas", Georgia, serif; font-size: 1.3rem; color: #fff; background: var(--bleu); border: 3px solid var(--encre); box-shadow: inset 0 0 0 3px var(--vert); padding: 4px 14px 0; letter-spacing: 0.1em; vertical-align: middle; }
+  #lobby .players { gap: 12px 14px; }
+  #lobby .players svg { width: 66px; height: 92px; }
+  #lobbyHint { margin: 0; }
+  .soundBtn { padding: 6px 8px; background: var(--blanc); box-shadow: none; line-height: 0; }
+  .soundBtn:active:not(:disabled) { transform: none; box-shadow: none; }
+  .soundBtn svg { width: 28px; height: 28px; }
   .titleRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .small { font-size: 0.85rem; opacity: 0.7; }
-  a { color: #ffd54f; }
   #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
-    grid-template-areas: "top" "rotate" "map" "tip" "actions"; }
+    grid-template-areas: "top" "rotate" "map" "tip" "actions"; overflow: hidden; }
   #play.hidden { display: none; }
   #top { grid-area: top; } #pmap { grid-area: map; } #tip { grid-area: tip; } #actions { grid-area: actions; }
-  #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 0.85rem; color: #ffd54f; }
+  #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 1rem; }
+  #top { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 8px; }
+  #role { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.25rem; border: 3px solid var(--encre); padding: 2px 12px 2px 6px; color: #fff; }
+  #role svg { width: 32px; height: 45px; margin: -4px 0; }
+  #role.thief { background: var(--rouge); }
+  #role.guard { background: var(--bleu); }
+  #ptimer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 1.7rem; line-height: 1; background: var(--blanc); border: 3px solid var(--encre); padding: 8px 12px 4px; }
+  #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
+  #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--cartouche); border: 3px solid var(--encre); padding: 4px 10px; min-height: 1.6em; }
+  #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
+  #actions button { flex: 1; padding: 18px 12px 16px; position: relative; overflow: hidden; }
+  #stealBtn:not(:disabled) { background: var(--rouge); color: #fff; }
+  #stealBar { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--or); border-top: 2px solid var(--encre); width: 0; }
   @media (orientation: landscape) {
-    #play { grid-template-columns: 1fr 210px; grid-template-rows: auto minmax(0,1fr) auto;
+    #play { grid-template-columns: minmax(0,1fr) 210px; grid-template-rows: auto minmax(0,1fr) auto;
       grid-template-areas: "map top" "map tip" "map actions"; }
     #rotate { display: none; }
     #top { flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
-    #tip { align-self: center; }
-    #pmap { height: 100%; }
+    #tip { align-self: center; margin: 0 14px; }
+    #pmap { padding: 0; }
+    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: start; }
+    #join .case { grid-column: 1; grid-row: 2 / 9; max-height: none; height: 100%; }
+    #join h1 { grid-column: 1; grid-row: 1; font-size: 3rem; }
+    #join p { font-size: 0.95rem; }
+    #join > :not(h1):not(.case) { grid-column: 2; }
   }
-  #top { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 10px; font-weight: 800; }
-  #role { padding: 6px 12px; border-radius: 999px; }
-  #role.thief { background: #e53935; }
-  #role.guard { background: #1976d2; }
-  #ptimer { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
-  #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
-  #actions { padding: 10px 14px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
-  #actions button { flex: 1; font-size: 1.1rem; padding: 18px; position: relative; overflow: hidden; }
-  #stealBar { position: absolute; left: 0; bottom: 0; height: 6px; background: #e53935; width: 0; }
-  #tip { font-size: 0.85rem; opacity: 0.75; text-align: center; padding: 0 14px; min-height: 1.2em; }
-  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 8px #e53935; opacity: 0; transition: opacity 0.15s; }
+  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--rouge); opacity: 0; transition: opacity 0.15s; }
   #spotted.on { opacity: 1; }
 </style>
 </head>
 <body>
   <!-- Rejoindre -->
-  <section id="join" class="screen center">
-    <h1><span class="brand">CAMBRIOLE</span></h1>
+  <section id="join" class="screen">
+    <h1><span class="brand">Cambriole</span></h1>
+    <div class="case" id="cover"></div>
     <label for="codeInput">Code de la salle (affiché à la télé)</label>
     <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
     <label for="nameInput">Ton nom</label>
     <input id="nameInput" maxlength="16" autocomplete="nickname">
     <button id="joinBtn">Rejoindre</button>
-    <p class="small">Pas encore de salle ? Ouvre <a href="/tv">l'écran télé</a> sur la télé ou un ordinateur branché dessus.</p>
+    <p>Pas encore de salle ? Ouvre <a href="/tv">l'écran télé</a> sur la télé ou un ordinateur branché dessus.</p>
   </section>
 
   <!-- Lobby -->
   <section id="lobby" class="screen hidden">
     <div class="titleRow">
-      <h1><span class="brand">CAMBRIOLE</span> <span class="small" id="lobbyCode"></span></h1>
+      <h1><span class="brand">Cambriole</span> <span id="lobbyCode"></span></h1>
       <button class="soundBtn" aria-label="Son du téléphone"></button>
     </div>
     <div id="lobbyResult"></div>
     <label>Joueurs</label>
     <ul class="players" id="lobbyPlayers"></ul>
-    <p id="lobbyHint" class="small"></p>
+    <p id="lobbyHint" class="cartouche"></p>
     <div style="flex:1"></div>
     <button id="startBtn" class="hidden">Lancer la partie</button>
   </section>
@@ -77,13 +94,14 @@
     <p id="tip"></p>
     <div id="actions">
       <button id="stealBtn" class="hidden">Voler (maintenir)<span id="stealBar"></span></button>
-      <button id="flashBtn" class="hidden">🔦 Lampe</button>
+      <button id="flashBtn" class="hidden">Allumer la lampe</button>
     </div>
   </section>
   <div id="spotted"></div>
 
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
+import { COLORS, couvertureSVG, gardeSVG, hautParleurSVG, voleurSVG } from "/dessin.js";
 import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -92,13 +110,15 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 
+$("cover").innerHTML = couvertureSVG();
+
 // Le voleur est assis à côté des gardes : pendant une manche, son téléphone ne fait
 // jamais de bruit. Seuls les gardes entendent leur lampe.
 const sound = createSound({ reverb: false });
 const soundButtons = document.querySelectorAll(".soundBtn");
 for (const b of soundButtons) b.onclick = () => sound.toggle("effects");
 sound.onChange(() => {
-  for (const b of soundButtons) b.textContent = sound.prefs.effects ? "🔊" : "🔇";
+  for (const b of soundButtons) b.innerHTML = hautParleurSVG(sound.prefs.effects);
 });
 
 let pid = store.get("cambriole.pid");
@@ -143,34 +163,36 @@ function onMessage(m) {
   else if (m.t === "end") onEnd(m);
 }
 
+let myColor = 0;
 let endShowing = false, pendingLobby = null;
 function onLobby(m) {
   // Juste après la fin, on laisse le résultat affiché quelques secondes.
+  myColor = m.players.find((p) => p.id === pid)?.color ?? myColor;
   if (endShowing) { pendingLobby = m; return; }
   show("lobby");
-  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${p.id === m.hostId ? " 👑" : ""}</li>`).join("");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${gardeSVG(COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
   const isHost = m.hostId === pid;
   $("startBtn").classList.toggle("hidden", !isHost);
   $("startBtn").disabled = !m.canStart;
   $("startBtn").textContent = m.lastResult ? "Manche suivante" : "Lancer la partie";
   $("lobbyHint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
-    : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte 👑 lance la partie.");
+    : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte ★ lance la partie.");
   const r = m.lastResult;
-  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span class="small">${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</span></div>` : "";
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span>${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</span></div>` : "";
 }
 
 let lastEnd = null;
 function onStart(m) {
   map = m.map; config = m.config; thiefId = m.thiefId; state = null; lastEnd = null;
   const thief = m.thiefId === pid;
-  $("role").textContent = thief ? "🤫 Tu es le voleur" : "🛡️ Tu es garde";
+  $("role").innerHTML = thief ? `${voleurSVG("face")}Tu es le voleur` : `${gardeSVG(COLORS[myColor % COLORS.length])}Tu es garde`;
   $("role").className = thief ? "thief" : "guard";
   $("stealBtn").classList.toggle("hidden", !thief);
   $("flashBtn").classList.toggle("hidden", thief);
   $("tip").textContent = thief
-    ? "Touche pour marcher. Touche deux fois pour courir (ça fait du bruit !)."
-    : "Touche pour te déplacer. Parlez-vous pour piéger le voleur !";
+    ? "Touche pour marcher. Touche deux fois pour courir (ça fait du bruit !)."
+    : "Touche pour te déplacer. Parlez-vous pour piéger le voleur !";
   show("play");
   requestWakeLock();
 }
@@ -194,7 +216,7 @@ function onState(m) {
     if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
     if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
     $("flashBtn").disabled = you.flashCd > 0;
-    $("flashBtn").textContent = you.flashLeft > 0 ? "🔦 Allumée !" : you.flashCd > 0 ? `🔦 ${you.flashCd} s` : "🔦 Lampe";
+    $("flashBtn").textContent = you.flashLeft > 0 ? "Lampe allumée !" : you.flashCd > 0 ? `Lampe dans ${you.flashCd} s` : "Allumer la lampe";
   }
 }
 
@@ -207,7 +229,7 @@ function onEnd(m) {
   const won = (r.winner === "thief") === iWasThief;
   // Après le bruitage de fin de la télé, pour ne pas le couvrir.
   if (r.reason !== "abandoned") sound.play(won ? "win" : "lose", { after: 2.2 });
-  alertBanner(`${won ? "🎉 Gagné !" : "😩 Perdu…"} ${REASONS[r.reason]}`);
+  alertBanner(`${won ? "Gagné !" : "Perdu…"} ${REASONS[r.reason]}`);
   endShowing = true;
   setTimeout(() => {
     endShowing = false;
