@@ -14,6 +14,7 @@ function setup(mapIndex = 0) {
   g.join("thief-1", "Léa");
   g.join("guard-1", "Marc");
   assert.ok(g.start("thief-1"));
+  for (const a of g.actors.values()) a.stunned = 0;
   return g;
 }
 
@@ -107,7 +108,8 @@ test("le voleur gagne s'il vole assez d'œuvres et sort", () => {
   }
   assert.ok(g.alarm);
   assert.ok(g.timeLeft <= CONFIG.alarmSeconds);
-  go(g.map!.exits[1].x, g.map!.exits[1].y);
+  assert.equal(g.openExits.length, CONFIG.openExits);
+  go(g.openExits[0].x, g.openExits[0].y);
   assert.equal(g.lastResult?.winner, "thief");
   assert.equal(g.lastResult?.reason, "escaped");
   assert.equal(g.lastResult?.points["thief-1"], 6);
@@ -152,15 +154,16 @@ function party(names: string[], corrupt = false) {
   for (const n of names) g.join(`joueur-${n}`, n);
   if (corrupt) assert.ok(g.setCorrupt(`joueur-${names[0]}`, true));
   assert.ok(g.start(`joueur-${names[0]}`));
+  for (const a of g.actors.values()) a.stunned = 0;
   return g;
 }
 
 test("un trait en courbe est suivi, et ne traverse jamais un mur", () => {
   const g = setup();
   const t = put(g, "thief-1", 3.5, 15.5);
-  g.command("thief-1", { t: "path", pts: [5, 14, 7, 15] });
-  g.command("thief-1", { t: "path", pts: [8, 16.5], more: true });
-  assert.deepEqual(t.path.map((p) => [p.x, p.y]), [[5, 14], [7, 15], [8, 16.5]]);
+  g.command("thief-1", { t: "path", pts: [5, 14, 7, 14] });
+  g.command("thief-1", { t: "path", pts: [9, 14.5], more: true });
+  assert.deepEqual(t.path.map((p) => [p.x, p.y]), [[5, 14], [7, 14], [9, 14.5]]);
   put(g, "guard-1", 30.5, 1.5);
   // Trait tout droit à travers le musée
   g.command("thief-1", { t: "path", pts: [5, 12.5, 6, 11, 8, 9.5, 9, 6.5, 12, 3] });
@@ -275,4 +278,20 @@ test("la soirée finit quand chacun a joué le voleur, puis les scores repartent
   assert.deepEqual(podium.map((r) => r.score), [4, 4, 4]);
   assert.ok(g.start(g.hostId!));
   assert.equal(g.lobbyView("ABCD").players[0].score, 0);
+});
+
+test("un fumigène évite une capture et étourdit les gardes proches", () => {
+  const g = party(["Léa", "Marc", "Zoé", "Tom"]);
+  const t = put(g, "joueur-Léa", 6.5, 15.5);
+  assert.equal(t.smokesLeft, g.smokesFor(3));
+  t.smokesLeft = 1;
+  put(g, "joueur-Zoé", 30.5, 2.5);
+  put(g, "joueur-Tom", 28.5, 2.5);
+  put(g, "joueur-Marc", 6.9, 15.5);
+  g.tick(0.1);
+  assert.equal(g.phase, "playing");
+  assert.equal(g.publicState().thief, null);
+  assert.equal(g.publicState().smokes.length, 1);
+  run(g, CONFIG.smokeSeconds + 0.3);
+  assert.equal(g.lastResult?.reason, "caught", "le second contact est le bon");
 });

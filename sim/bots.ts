@@ -109,7 +109,7 @@ export class ThiefBot implements Bot {
       if (nearest > 6 || (you.hideLeft <= 2 && nearest > 3)) send({ t: "hide" });
       return;
     }
-    if (this.h.hide && you.canHide && !hunted && nearest < 6 && coming && !p.alarm) { send({ t: "hide" }); return; }
+    if (this.h.hide && you.canHide && !you.spotted && p.now - this.seenAt > 0.6 && nearest < 7 && (coming || hunted) && nearest > 1.5) { send({ t: "hide" }); return; }
 
     if (you.stealing) {
       if (nearest > 3.2 && !hunted) return;
@@ -154,23 +154,33 @@ export class ThiefBot implements Bot {
     }
 
     let goals: { p: Pt; c: number }[];
+    let flee: typeof f | null = null;
     if (hunted || (nearest < 4 && coming)) {
       // Fuite : une case loin des gardes, hors de vue, un placard si possible.
       goals = [];
       const away = this.goal;
-      const floods = foes.map((g) => A.flood(g).d);
+      const theirs = new Float64Array(A.n).fill(99);
+      for (const g of foes) { const d = A.flood(g).d; for (let i = 0; i < A.n; i++) theirs[i] = Math.min(theirs[i], d[i]); }
+      // Les cases où il arrive avant eux, sans croiser personne en route.
+      const pace = hunted ? 0.7 : 1.35;
+      const safe = A.flood(me, (i) => (lock.has(i) || theirs[i] <= reach.d[i] * pace + 0.5 ? 5000 : 1));
+      let room = 0;
+      for (let i = 0; i < A.n; i++) if (safe.d[i] < 99) room++;
+      const use = room > 12 ? safe : f; // coincé : il tente de passer
       for (let i = 0; i < A.n; i++) {
-        if (!A.open[i] || reach.d[i] > 16 || reach.d[i] < 3) continue;
+        if (!A.open[i] || use.d[i] > 300) continue;
         const q = A.pt(i);
-        const margin = Math.min(99, ...floods.map((d) => d[i])) - reach.d[i] * (hunted ? 0.7 : 1.35);
         const covered = foes.every((g) => !A.los(g, q));
         const closet = this.h.hide && A.m.closets.some((c) => A.i(mid(c)) === i);
-        goals.push({ p: q, c: f.d[i] * 0.5 - margin * 1.5 - (covered ? 6 : 0) - (closet && covered ? 5 : 0) - (away && dist(away, q) < 2 ? 4 : 0) });
+        const ways = A.near(i).length;
+        goals.push({ p: q, c: use.d[i] * 0.3 - (theirs[i] - reach.d[i] * pace) - Math.min(theirs[i], 14) - ways - (covered ? 5 : 0)
+          - (closet && covered ? 9 : 0) - (away && dist(away, q) < 2.5 ? 3 : 0) });
       }
-      if (p.alarm) for (const e of A.m.exits) goals.push({ p: mid(e), c: f.d[A.i(mid(e))] * 0.5 - 25 });
+      flee = use;
+      if (p.alarm) for (const e of p.openExits) goals.push({ p: mid(e), c: f.d[A.i(mid(e))] * 0.5 - 25 });
       this.setRun(hunted || nearest < 3, send);
     } else if (p.alarm) {
-      goals = A.m.exits.map((e) => ({ p: mid(e), c: f.d[A.i(mid(e))] + (foes.some((g) => dist(g, mid(e)) < 3) ? 40 : 0) }));
+      goals = p.openExits.map((e) => ({ p: mid(e), c: f.d[A.i(mid(e))] + (foes.some((g) => dist(g, mid(e)) < 3) ? 40 : 0) }));
       this.setRun(true, send);
     } else {
       goals = p.arts.filter((a) => !a.stolen).map((a) => ({
@@ -185,7 +195,7 @@ export class ThiefBot implements Bot {
     const best = goals[0];
     if (!best) return;
     this.goal = best.p;
-    const line = A.line(f.prev, A.i(best.p));
+    const line = A.line((flee ?? f).prev, A.i(best.p));
     if (line.length) send({ t: "path", pts: finger(line, this.rng) });
   }
 
@@ -219,6 +229,7 @@ export class GuardBot implements Bot {
     const me = p.guards.find((g) => g.id === this.id)!;
     if (p.you.corrupt) return this.betray(p, me, send, say);
     this.update(p);
+    if (p.you.stunned > 0) return;
 
     // Fouille en cours : on ne lâche pas le bouton.
     if (p.you.searchProgress > 0) return;
@@ -252,7 +263,7 @@ export class GuardBot implements Bot {
 
     if (p.alarm) {
       // L'alarme sonne : on se répartit les sorties à voix haute.
-      const exits = A.m.exits.map(mid)
+      const exits = p.openExits.map(mid)
         .map((e) => ({ e, c: f.d[A.i(e)] + claims.filter((s) => s.kind === "sortie" && dist(s, e) < 1.5).length * 25 }))
         .sort((a, b) => a.c - b.c);
       const e = exits[0].e;
@@ -309,6 +320,7 @@ export class GuardBot implements Bot {
     const attentive = this.rng() < 0.5 + 0.5 * this.h.skill;
     if (p.thief) boost(p.thief, 1.5, 200, 0);
     else if (attentive) {
+      if (p.smokes.length) boost(p.smokes[0], 7, 30, 0.7);
       const fresh = p.noises.filter((n) => n.age < dt + 0.1);
       if (fresh.length) { this.noiseSeen = p.now; boost(fresh[0], 4, 25, 0.5); }
       const step = p.footprints.reduce<Percept["footprints"][0] | null>((a, q) => (!a || q.age < a.age ? q : a), null);
@@ -342,7 +354,7 @@ export class GuardBot implements Bot {
 
   private cutOff(p: Percept, rank: number): Pt {
     const A = this.atlas;
-    const spots = (p.alarm ? A.m.exits : A.m.doors).map(mid).sort((a, b) => dist(a, p.thief!) - dist(b, p.thief!));
+    const spots = (p.alarm ? p.openExits : A.m.doors).map(mid).sort((a, b) => dist(a, p.thief!) - dist(b, p.thief!));
     return spots[Math.min(rank - 1, spots.length - 1)] ?? p.thief!;
   }
 

@@ -1,20 +1,44 @@
-// Lance beaucoup de manches et résume l'équilibre : npm run sim -- [manches par cas] [réglages] [court]
+// Lance beaucoup de manches et résume l'équilibre :
+//   npm run sim -- [manches par cas] [réglages, ex. guardSpeed=2.6,coins=3] [court]
+// Chaque cas tourne dans son propre processus, pour occuper tous les cœurs.
+import { spawn } from "node:child_process";
+import { availableParallelism } from "node:os";
+import { fileURLToPath } from "node:url";
 import { CONFIG, FULL, playRound, Setup } from "./play";
 import { MAPS } from "../src/game/maps";
 
-const N = Number(process.argv[2] ?? 100);
+const [, , nArg = "100", tweaks = "", mode = "", only = ""] = process.argv;
+const N = Number(nArg);
+for (const kv of tweaks.split(",").filter(Boolean)) {
+  const [k, v] = kv.split("=");
+  if (!(k in CONFIG)) throw new Error(`Réglage inconnu : ${k}`);
+  (CONFIG as any)[k] = Number(v);
+}
+
+const CASES: [string, Partial<Setup> & { players: number }][] = [2, 3, 4, 5, 6, 7, 8].map((n) => [`${n} joueurs`, { players: n }]);
+if (mode !== "court") CASES.push(
+  ["4 j., voleur sans pièce", { players: 4, thief: { ...FULL, coin: false } }],
+  ["4 j., voleur sans cachette", { players: 4, thief: { ...FULL, hide: false } }],
+  ["4 j., gardes sans talents", { players: 4, guards: { ...FULL, power: false } }],
+  ["4 j., gardes sans fouille", { players: 4, guards: { ...FULL, search: false } }],
+  ["4 j., garde corrompu", { players: 4, corrupt: true }],
+  ["6 j., garde corrompu", { players: 6, corrupt: true }],
+  ["4 j., voleur débutant", { players: 4, thief: { ...FULL, skill: 0 } }],
+  ["4 j., gardes débutants", { players: 4, guards: { ...FULL, skill: 0 } }],
+);
 
 function batch(label: string, o: Partial<Setup> & { players: number }) {
   const rs: ReturnType<typeof playRound>[] = [];
   for (let i = 0; i < N; i++) rs.push(playRound({ seed: 1000 + i, map: i % MAPS.length, thief: FULL, guards: FULL, ...o }));
-  const avg = (f: (r: (typeof rs)[0]) => number) => rs.reduce((a, r) => a + f(r), 0) / N;
-  const pct = (f: (r: (typeof rs)[0]) => boolean) => `${Math.round(100 * avg((r) => (f(r) ? 1 : 0)))} %`;
+  type R = (typeof rs)[0];
+  const avg = (f: (r: R) => number, l = rs) => l.reduce((a, r) => a + f(r), 0) / (l.length || 1);
+  const pct = (f: (r: R) => boolean, l = rs) => `${Math.round(100 * avg((r) => (f(r) ? 1 : 0), l))} %`;
+  const wins = (r: R) => r.winner === "thief";
   return {
     cas: label,
-    "voleur gagne": pct((r) => r.winner === "thief"),
-    musée: `${Math.round((200 / N) * rs.filter((r) => r.mapId === "musee" && r.winner === "thief").length)} %`,
-    manoir: `${Math.round((200 / N) * rs.filter((r) => r.mapId === "manoir" && r.winner === "thief").length)} %`,
-    capturé: pct((r) => r.reason === "caught"),
+    "voleur gagne": pct(wins),
+    musée: pct(wins, rs.filter((r) => r.mapId === "musee")),
+    manoir: pct(wins, rs.filter((r) => r.mapId === "manoir")),
     aube: pct((r) => r.reason === "dawn"),
     alarme: pct((r) => r.alarmAt >= 0),
     œuvres: avg((r) => r.stolen).toFixed(1),
@@ -23,25 +47,27 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     repéré: avg((r) => r.sightings).toFixed(1),
     pièces: avg((r) => r.coins).toFixed(1),
     cachettes: avg((r) => r.hides).toFixed(1),
-    trouvé: pct((r) => r.foundInCloset),
+    "pris au placard": pct((r) => r.foundInCloset),
   };
 }
 
-if (process.argv[3]) for (const kv of process.argv[3].split(",")) {
-  // Essai d'un réglage : npm run sim -- 100 guardSpeed=2.6,coins=3
-  const [k, v] = kv.split("=");
-  if (!(k in CONFIG)) throw new Error(`Réglage inconnu : ${k}`);
-  (CONFIG as any)[k] = Number(v);
+if (only) {
+  console.log(JSON.stringify(batch(...CASES[Number(only) - 1])));
+} else {
+  const rows: object[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < CASES.length) {
+      const i = next++;
+      rows[i] = await new Promise((ok, fail) => {
+        const c = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), nArg, tweaks, mode, String(i + 1)], { stdio: ["ignore", "pipe", "inherit"] });
+        let out = "";
+        c.stdout.on("data", (d) => (out += d));
+        c.on("close", (code) => (code ? fail(new Error(`cas ${i + 1} en échec`)) : ok(JSON.parse(out))));
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: availableParallelism() }, worker));
+  console.log(`${N} manches par cas${tweaks ? `, avec ${tweaks}` : ""}`);
+  console.table(rows);
 }
-console.log(`${N} manches par ligne`);
-console.table([2, 3, 4, 5, 6, 8].map((n) => batch(`${n} joueurs`, { players: n })));
-if (!process.argv[4]) console.table([
-  batch("4 j., voleur sans pièce", { players: 4, thief: { ...FULL, coin: false } }),
-  batch("4 j., voleur sans cachette", { players: 4, thief: { ...FULL, hide: false } }),
-  batch("4 j., gardes sans talents", { players: 4, guards: { ...FULL, power: false } }),
-  batch("4 j., gardes sans fouille", { players: 4, guards: { ...FULL, search: false } }),
-  batch("4 j., garde corrompu", { players: 4, corrupt: true }),
-  batch("6 j., garde corrompu", { players: 6, corrupt: true }),
-  batch("4 j., voleur débutant", { players: 4, thief: { ...FULL, skill: 0 } }),
-  batch("4 j., gardes débutants", { players: 4, guards: { ...FULL, skill: 0 } }),
-]);

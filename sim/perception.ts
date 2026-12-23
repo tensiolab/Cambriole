@@ -15,6 +15,7 @@ export interface Percept {
   now: number;
   timeLeft: number;
   alarm: boolean;
+  openExits: Pt[];
   arts: { x: number; y: number; stolen: boolean }[];
   noises: { x: number; y: number; age: number }[];
   footprints: { x: number; y: number; age: number }[];
@@ -22,6 +23,7 @@ export interface Percept {
   thief: Pt | null;
   locks: Pt[];
   searched: Pt[];
+  smokes: Pt[];
   you: any;
   speech: Speech[];
 }
@@ -47,6 +49,7 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     now,
     timeLeft: m.timeLeft,
     alarm: m.alarm,
+    openExits: m.openExits,
     arts: m.arts,
     noises: m.noises,
     footprints: m.footprints,
@@ -54,9 +57,10 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     thief: m.thief,
     locks: m.locks.map((l: any) => ({ x: l.x, y: l.y })),
     searched: m.searched,
+    smokes: m.smokes,
     you: {
       role: y.role, flashCd: y.flashCd, stealing: y.stealing, canSteal: y.canSteal, spotted: y.spotted,
-      coins: y.coins, hidden: y.hidden, hideLeft: y.hideLeft, canHide: y.canHide, canSearch: y.canSearch,
+      coins: y.coins, smokes: y.smokes, stunned: y.stunned, hidden: y.hidden, hideLeft: y.hideLeft, canHide: y.canHide, canSearch: y.canSearch,
       searchProgress: y.searchProgress, power: y.power, powerCd: y.powerCd, corrupt: y.corrupt,
       accomplice: y.accomplice, moving: y.path.length > 0,
     },

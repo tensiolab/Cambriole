@@ -13,7 +13,9 @@ export const CONFIG = {
   minPlayers: 2,
   thiefWalk: 2.2, // cases / seconde
   thiefRun: 4.2,
-  guardSpeed: 3.0,
+  guardSpeed: 3.4, // un garde seul ; chaque collègue en plus les ralentit tous
+  guardSlowdown: 0.35,
+  guardSpeedMin: 1.8,
   stealSeconds: 3,
   stealRange: 1.2,
   catchRange: 0.75,
@@ -21,7 +23,7 @@ export const CONFIG = {
   noiseBlur: 1.5,
   noiseLife: 1.6,
   proximityRange: 1.3, // les gardes « sentent » le voleur tout près, dans toutes les directions
-  passiveRange: 2.5,
+  passiveRange: 2.2,
   passiveHalfAngle: Math.PI / 3,
   flashRange: 7,
   flashHalfAngle: Math.PI / 7,
@@ -31,6 +33,9 @@ export const CONFIG = {
   trailInterval: 0.25,
 
   artsNeeded: 3, // œuvres à voler pour déclencher l'alarme (la carte en expose davantage)
+  artsNeededCrowd: 2, // à partir de crowdPlayers joueurs
+  crowdPlayers: 6,
+  openExits: 2, // sorties déverrouillées par l'alarme, tirées au sort
 
   // Pièce lancée : mêmes ondes qu'une course, pour que les gardes hésitent
   coins: 2,
@@ -56,6 +61,14 @@ export const CONFIG = {
   dogOldest: 14, // le chien sent les traces âgées de dogFreshest à dogOldest secondes
   dogFreshest: 2,
   dogCooldown: 16,
+
+  readySeconds: 6, // les gardes découvrent leur talent pendant que le voleur prend de l'avance
+
+  // Fumigène : évite une capture. Plus il y a de gardes, plus le voleur en a.
+  smokesPerGuard: 1.5, // par garde au-delà du premier
+  smokesMax: 9,
+  smokeSeconds: 3,
+  smokeRange: 3,
 
   alarmSeconds: 45, // temps restant au plus quand l'alarme sonne
   corruptMinPlayers: 4,
@@ -91,6 +104,8 @@ interface Actor {
   stealing: boolean;
   stealProgress: number;
   coinsLeft: number;
+  smokesLeft: number;
+  stunned: number;
   hidden: boolean;
   hideLeft: number;
   hideCd: number;
@@ -158,12 +173,15 @@ export class Game {
   thiefId: string | null = null;
   thiefVisibleFor = 0;
   alarm = false;
+  openExits: Tile[] = [];
+  private needed = CONFIG.artsNeeded;
   corruptEnabled = false;
   corruptId: string | null = null;
   records = new Map<string, ScoreRecord>();
   private eveningOver = false;
   private locks: { x: number; y: number; left: number }[] = [];
   private activeCams: { x: number; y: number; left: number }[] = [];
+  private smokes: { x: number; y: number; left: number }[] = [];
   private searched: { x: number; y: number; age: number }[] = [];
   private flying: { x: number; y: number; delay: number; rings: number }[] = [];
   private footprints: { x: number; y: number; age: number }[] = [];
@@ -255,9 +273,12 @@ export class Game {
     this.map = map;
     this.thiefId = thief.id;
     this.alarm = false;
+    this.openExits = [];
+    this.needed = ps.length >= CONFIG.crowdPlayers ? CONFIG.artsNeededCrowd : CONFIG.artsNeeded;
     this.locks = [];
     this.activeCams = [];
     this.searched = [];
+    this.smokes = [];
     this.flying = [];
     this.footprints = [];
     this.thrown = [];
@@ -290,6 +311,8 @@ export class Game {
         stealing: false,
         stealProgress: 0,
         coinsLeft: role === "thief" ? CONFIG.coins : 0,
+        smokesLeft: role === "thief" ? this.smokesFor(ps.length - 1) : 0,
+        stunned: role === "guard" ? CONFIG.readySeconds : 0,
         hidden: false,
         hideLeft: 0,
         hideCd: 0,
@@ -315,6 +338,9 @@ export class Game {
     if (this.phase !== "playing" || !this.map) return;
     const a = this.actors.get(pid);
     if (!a) return;
+
+    // Dans la fumée, un garde ne peut que préparer son trajet.
+    if (a.stunned > 0 && cmd.t !== "path") return;
 
     switch (cmd.t) {
       case "path": {
@@ -431,6 +457,30 @@ export class Game {
     return (x: number, y: number) => this.locks.some((l) => l.x === x && l.y === y);
   }
 
+  smokesFor(guards: number) {
+    return Math.min(CONFIG.smokesMax, Math.floor((guards - 1) * CONFIG.smokesPerGuard));
+  }
+
+  /** Un garde met la main sur le voleur : capture, ou fumigène s'il en reste. Renvoie vrai si la manche est finie. */
+  private grab(thief: Actor, by: Actor): boolean {
+    if (thief.smokesLeft <= 0) {
+      this.end("guards", "caught", by.pid);
+      return true;
+    }
+    thief.smokesLeft--;
+    this.smokes.push({ x: thief.x, y: thief.y, left: CONFIG.smokeSeconds });
+    this.thiefVisibleFor = 0;
+    this.cancelSteal(thief);
+    if (thief.hidden) this.leaveCloset(thief);
+    for (const g of this.actors.values()) {
+      if (g.role !== "guard" || (g !== by && Math.hypot(g.x - thief.x, g.y - thief.y) > CONFIG.smokeRange)) continue;
+      g.stunned = CONFIG.smokeSeconds;
+      g.searching = null;
+      g.flashLeft = 0;
+    }
+    return false;
+  }
+
   private leaveCloset(a: Actor) {
     if (!a.hidden) return;
     a.hidden = false;
@@ -466,7 +516,8 @@ export class Game {
     this.timeLeft -= dt;
 
     for (const a of this.actors.values()) {
-      const walked = this.moveActor(a, dt);
+      a.stunned = Math.max(0, a.stunned - dt);
+      const walked = a.stunned > 0 ? 0 : this.moveActor(a, dt);
       if (a.role === "guard") this.record(a.pid).walked += walked;
       a.powerLeft = Math.max(0, a.powerLeft - dt);
       a.powerCd = Math.max(0, a.powerCd - dt);
@@ -491,6 +542,9 @@ export class Game {
           this.cancelSteal(thief);
           if (this.arts.filter((x) => x.stolen).length >= this.artsNeeded()) {
             this.alarm = true;
+            const exits = [...this.map.exits];
+            while (exits.length > CONFIG.openExits) exits.splice(Math.floor(this.rng() * exits.length), 1);
+            this.openExits = exits;
             this.timeLeft = Math.min(this.timeLeft, CONFIG.alarmSeconds);
           }
         }
@@ -519,6 +573,7 @@ export class Game {
     this.flying = this.flying.filter((c) => c.rings > 0);
     this.locks = this.locks.filter((l) => (l.left -= dt) > 0);
     this.activeCams = this.activeCams.filter((c) => (c.left -= dt) > 0);
+    this.smokes = this.smokes.filter((c) => (c.left -= dt) > 0);
     this.searched = this.searched.filter((c) => (c.age += dt) < CONFIG.searchEcho);
     for (const n of this.noises) n.age += dt;
     this.noises = this.noises.filter((n) => n.age < CONFIG.noiseLife);
@@ -551,29 +606,41 @@ export class Game {
           g.searching = null;
           // Un garde corrompu qui trouve le voleur annonce un placard vide.
           if (honest && thief.hidden && Math.floor(thief.x) === c.x && Math.floor(thief.y) === c.y) {
-            return this.end("guards", "caught", g.pid);
+            if (this.grab(thief, g)) return;
+            seen = false;
+            break;
           }
           rec.emptySearches++;
           this.searched.push({ ...c, age: 0 });
         }
       }
-      if (thief.hidden || !honest) continue;
-      if (d <= CONFIG.catchRange) return this.end("guards", "caught", g.pid);
+      if (thief.hidden || !honest || g.stunned > 0) continue;
+      if (d <= CONFIG.catchRange) {
+        if (this.grab(thief, g)) return;
+        seen = false;
+        break;
+      }
       if (this.sees(g, thief)) seen = true;
     }
-    if (!thief.hidden && this.activeCams.some((c) => this.cameraSees(c, thief))) seen = true;
+    const inSmoke = this.smokes.some((c) => Math.hypot(c.x - thief.x, c.y - thief.y) < 1.5);
+    if (!thief.hidden && !inSmoke && this.activeCams.some((c) => this.cameraSees(c, thief))) seen = true;
     this.thiefVisibleFor = seen ? CONFIG.revealLinger : Math.max(0, this.thiefVisibleFor - dt);
 
     // Évasion
-    if (this.alarm && this.map.exits.some((e) => Math.floor(thief.x) === e.x && Math.floor(thief.y) === e.y)) {
+    if (this.alarm && this.openExits.some((e) => Math.floor(thief.x) === e.x && Math.floor(thief.y) === e.y)) {
       return this.end("thief", "escaped");
     }
 
     if (this.timeLeft <= 0) return this.end("guards", "dawn");
   }
 
+  /** Équilibre : plus les gardes sont nombreux, plus ils marchent lentement. */
+  guardSpeed() {
+    return Math.max(CONFIG.guardSpeedMin, CONFIG.guardSpeed - CONFIG.guardSlowdown * (this.actors.size - 2));
+  }
+
   artsNeeded() {
-    return Math.min(CONFIG.artsNeeded, this.arts.length);
+    return Math.min(this.needed, this.arts.length);
   }
 
   private makeNoise(x: number, y: number) {
@@ -591,7 +658,7 @@ export class Game {
   /** Avance un acteur et renvoie la distance parcourue. */
   private moveActor(a: Actor, dt: number): number {
     a.running = a.wantsRun && a.path.length > 0;
-    const total = dt * (a.role === "thief" ? (a.running ? CONFIG.thiefRun : CONFIG.thiefWalk) : CONFIG.guardSpeed);
+    const total = dt * (a.role === "thief" ? (a.running ? CONFIG.thiefRun : CONFIG.thiefWalk) : this.guardSpeed());
     let budget = total;
     while (budget > 0 && a.path.length) {
       const next = a.path[0];
@@ -707,10 +774,12 @@ export class Game {
       artsNeeded: this.artsNeeded(),
       exitOpen: this.alarm,
       alarm: this.alarm,
+      openExits: this.openExits,
       locks: this.locks.map((l) => ({ x: l.x, y: l.y, left: l.left })),
       cams: this.activeCams.map((c) => ({ x: c.x, y: c.y })),
       searched: this.searched.map((c) => ({ x: c.x, y: c.y })),
       footprints: this.scentedFootprints(),
+      smokes: this.smokes.map((c) => ({ x: c.x, y: c.y, left: c.left })),
       noises: this.noises.map((n) => ({ x: n.x, y: n.y, age: n.age })),
       guards: [...this.actors.values()]
         .filter((a) => a.role === "guard")
@@ -724,6 +793,7 @@ export class Game {
           fy: a.fy,
           flash: a.flashLeft > 0,
           power: a.power,
+          stunned: a.stunned > 0,
           sniffing: a.power === "dog" && a.powerLeft > 0,
           searching: a.searching ? { ...a.searching, progress: a.searchProgress / CONFIG.searchSeconds } : null,
         })),
@@ -755,6 +825,8 @@ export class Game {
       path: a.path.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]),
       spotted: a.role === "thief" && this.thiefVisibleFor > 0,
       coins: a.coinsLeft,
+      smokes: a.smokesLeft,
+      stunned: Math.ceil(a.stunned),
       hidden: a.hidden,
       hideLeft: Math.ceil(a.hideLeft),
       canHide: a.role === "thief" && !a.hidden && a.hideCd <= 0 && !!this.closetInReach(a),

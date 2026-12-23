@@ -38,7 +38,7 @@ test("la télé reste muette pendant que le voleur marche ou est en train de vol
   const { g, heard, run, nextToArt, mood } = setup();
   run(0.3);
   const before = mood();
-  g.command("thief-1", { t: "move", x: g.map!.thiefSpawn.x, y: g.map!.thiefSpawn.y });
+  g.command("thief-1", { t: "path", pts: [g.map!.thiefSpawn.x + 0.5, g.map!.thiefSpawn.y + 0.5] });
   run(1);
   nextToArt(0);
   g.command("thief-1", { t: "stealStart" });
@@ -51,14 +51,14 @@ test("la télé reste muette pendant que le voleur marche ou est en train de vol
 test("chaque œuvre volée s'entend une fois, la dernière ouvre la sortie", () => {
   const { g, heard, run, nextToArt, mood } = setup();
   run(0.3);
-  for (let i = 0; i < g.arts.length; i++) {
+  for (let i = 0; i < g.artsNeeded(); i++) {
     nextToArt(i);
     g.command("thief-1", { t: "stealStart" });
     run(CONFIG.stealSeconds + 0.3);
   }
   const thefts = heard.filter((n) => n === "stolen" || n === "exitOpen");
-  assert.deepEqual(thefts, [...Array(g.arts.length - 1).fill("stolen"), "exitOpen"]);
-  assert.equal(mood().stolen, g.arts.length);
+  assert.deepEqual(thefts, [...Array(g.artsNeeded() - 1).fill("stolen"), "exitOpen"]);
+  assert.equal(mood().stolen, g.artsNeeded());
 });
 
 test("la course s'entend, une fois par onde de bruit", () => {
