@@ -8,7 +8,8 @@ const DIRS = [
 ];
 
 /** A* sur la grille, 4 directions. Renvoie les cases de `from` (exclue) à `to` (incluse), ou null. */
-export function findPath(map: ParsedMap, from: Tile, to: Tile): Tile[] | null {
+export function findPath(map: ParsedMap, from: Tile, to: Tile, blocked?: (x: number, y: number) => boolean): Tile[] | null {
+  if (blocked?.(to.x, to.y)) return null;
   if (!isWalkable(map, to.x, to.y) || !isWalkable(map, from.x, from.y)) return null;
   if (from.x === to.x && from.y === to.y) return [];
 
@@ -42,7 +43,7 @@ export function findPath(map: ParsedMap, from: Tile, to: Tile): Tile[] | null {
     for (const [dx, dy] of DIRS) {
       const nx = cur.x + dx;
       const ny = cur.y + dy;
-      if (!isWalkable(map, nx, ny)) continue;
+      if (!isWalkable(map, nx, ny) || blocked?.(nx, ny)) continue;
       const nk = key(nx, ny);
       if (closed.has(nk)) continue;
       const ng = g.get(cur.k)! + 1;
@@ -79,4 +80,97 @@ export function lineOfSight(map: ParsedMap, ax: number, ay: number, bx: number, 
     if (!isWalkable(map, Math.floor(x), Math.floor(y))) return false;
   }
   return true;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Distance gardée avec les murs : un tracé qui les frôle glisse le long. */
+const CLEARANCE = 0.25;
+
+function free(map: ParsedMap, x: number, y: number): boolean {
+  for (const dx of [-CLEARANCE, CLEARANCE])
+    for (const dy of [-CLEARANCE, CLEARANCE]) if (!isWalkable(map, Math.floor(x + dx), Math.floor(y + dy))) return false;
+  return true;
+}
+
+/** Point libre le plus proche, ou null si le point est trop loin dans un mur. */
+function slide(map: ParsedMap, p: Point): Point | null {
+  if (free(map, p.x, p.y)) return p;
+  let best: Point | null = null;
+  let bestD = 1.6;
+  const cx = Math.floor(p.x);
+  const cy = Math.floor(p.y);
+  for (let ty = cy - 2; ty <= cy + 2; ty++)
+    for (let tx = cx - 2; tx <= cx + 2; tx++) {
+      if (!isWalkable(map, tx, ty)) continue;
+      const x = Math.min(tx + 1 - CLEARANCE, Math.max(tx + CLEARANCE, p.x));
+      const y = Math.min(ty + 1 - CLEARANCE, Math.max(ty + CLEARANCE, p.y));
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+  return best;
+}
+
+type Blocked = (x: number, y: number) => boolean;
+
+/** Peut-on aller tout droit de a à b sans toucher un mur ni une grille ? */
+export function clearLine(map: ParsedMap, a: Point, b: Point, blocked?: Blocked): boolean {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.1));
+  const tx = Math.floor(a.x);
+  const ty = Math.floor(a.y);
+  for (let i = 1; i <= steps; i++) {
+    const x = a.x + ((b.x - a.x) * i) / steps;
+    const y = a.y + ((b.y - a.y) * i) / steps;
+    if (!free(map, x, y)) return false;
+    const fx = Math.floor(x);
+    const fy = Math.floor(y);
+    // On a toujours le droit de quitter la case où l'on se tient.
+    if (blocked?.(fx, fy) && (fx !== tx || fy !== ty)) return false;
+  }
+  return true;
+}
+
+/**
+ * Transforme un trait dessiné au doigt en chemin praticable : il glisse le long des murs,
+ * et contourne par une porte ce qu'il a traversé. S'arrête devant une grille sans détour possible.
+ */
+export function followLine(map: ParsedMap, from: Point, pts: Point[], blocked?: Blocked): Point[] {
+  const out: Point[] = [];
+  let cur = from;
+  for (const raw of pts) {
+    const p = slide(map, raw);
+    if (!p) continue;
+    if (clearLine(map, cur, p, blocked)) {
+      out.push(p);
+      cur = p;
+      continue;
+    }
+    const a = { x: Math.floor(cur.x), y: Math.floor(cur.y) };
+    const b = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    let tiles = findPath(map, a, b, blocked);
+    const complete = !!tiles;
+    if (!tiles) {
+      tiles = findPath(map, a, b);
+      if (!tiles) continue;
+      tiles = tiles.slice(0, tiles.findIndex((t) => blocked!(t.x, t.y)));
+    }
+    const centers = [a, ...tiles].map((t) => ({ x: t.x + 0.5, y: t.y + 0.5 }));
+    if (complete) centers.push(p);
+    // On coupe les virages inutiles : on vise toujours le point visible le plus loin.
+    for (let i = 0; i < centers.length; ) {
+      let j = centers.length - 1;
+      while (j > i && !clearLine(map, cur, centers[j], blocked)) j--;
+      out.push(centers[j]);
+      cur = centers[j];
+      i = j + 1;
+    }
+    if (!complete) break;
+  }
+  return out;
 }
