@@ -45,8 +45,9 @@ function image(nom) {
   return i;
 }
 const prete = (i) => i.complete && i.naturalWidth > 0;
+const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
 const DECOR = ["parquet", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-for (const n of [...DECOR, "garde", "voleur"]) image(n);
+for (const n of [...DECOR, ...OBJETS.map((o) => `objet-${o}`), "garde", "voleur"]) image(n);
 
 /** Le garde, avec l'uniforme noir repeint à la couleur du joueur. */
 const uniformes = new Map();
@@ -65,7 +66,7 @@ function garde(couleur) {
     const max = Math.max(d.data[k], d.data[k + 1], d.data[k + 2]);
     const min = Math.min(d.data[k], d.data[k + 1], d.data[k + 2]);
     // Gris sombre du tissu, sans toucher au trait noir ni aux couleurs
-    if (max > 26 && max < 85 && max - min < 26) for (let j = 0; j < 3; j++) d.data[k + j] = Math.min(255, (cible[j] * max) / 50);
+    if (max > 26 && max < 85 && max - min < 26 && d.data[k + 2] >= d.data[k]) for (let j = 0; j < 3; j++) d.data[k + j] = Math.min(255, (cible[j] * max) / 50);
   }
   g.putImageData(d, 0, 0);
   uniformes.set(couleur, c);
@@ -489,6 +490,30 @@ export function createRenderer(canvas) {
 
     state?.arts.forEach((a, i) => {
       const h = Math.max(1.75, (26 * dpr) / s), cx = a.x + 0.5, bas = a.y + 0.55;
+      const vole = (y, taille) => {
+        ctx.save();
+        ctx.translate(cx, y);
+        ctx.rotate(-0.2);
+        contourTexte("VOLÉ !", 0, 0, taille, "#e8553f");
+        ctx.restore();
+      };
+      // Une œuvre sur deux est un objet précieux, sur un socle de marbre
+      if (i % 2) {
+        scene.push({ y: a.y + 0.7, f() {
+          const u = h / 1.75, haut = a.y + 0.92 - 0.62 * u;
+          for (const [w, y, k, f] of [[0.8, haut + 0.1 * u, 0.44, "#b9ab9b"], [0.96, haut, 0.12, "#e6dccb"], [0.96, haut + 0.52 * u, 0.12, "#cdbfae"]]) {
+            ctx.fillStyle = f;
+            ctx.strokeStyle = ENCRE;
+            ctx.lineWidth = trait;
+            ctx.fillRect(cx - (w * u) / 2, y, w * u, k * u);
+            ctx.strokeRect(cx - (w * u) / 2, y, w * u, k * u);
+          }
+          const nom = `objet-${OBJETS[(i >> 1) % OBJETS.length]}`;
+          if (a.stolen) vole(haut - 0.12 * u, h * 0.3);
+          else if (prete(image(nom))) poser(nom, image(nom), cx, haut + 0.05 * u, 1.35 * u, false, 0, 1);
+        } });
+        return;
+      }
       scene.push({ y: a.y + 0.7, f() {
         // Chevalet
         for (const [l, col] of [[trait * 4.5, ENCRE], [trait * 2.2, "#8a5a34"]]) {
@@ -500,21 +525,17 @@ export function createRenderer(canvas) {
           ctx.moveTo(cx + h * 0.18, bas - 0.2); ctx.lineTo(cx + h * 0.32, bas + 0.42);
           ctx.stroke();
         }
-        const img = image(`oeuvre-${1 + (i % NB_TABLEAUX)}`);
+        const img = image(`oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
         if (!a.stolen && prete(img)) return poser(img.src, img, cx, bas, h, false, 0, 1);
         if (prete(img)) {
           // Même cadre, toile découpée
           poser(img.src, img, cx, bas, h, false, 0, 1);
           const w = (h * img.naturalWidth) / img.naturalHeight;
           ctx.fillStyle = "#15151f";
-          const [tx, ty, tw, th] = TOILES[i % NB_TABLEAUX];
+          const [tx, ty, tw, th] = TOILES[(i >> 1) % NB_TABLEAUX];
           ctx.fillRect(cx - w / 2 + tx * w, bas - h + ty * h, tw * w, th * h);
         }
-        ctx.save();
-        ctx.translate(cx, bas - h * 0.42);
-        ctx.rotate(-0.2);
-        contourTexte("VOLÉ !", 0, 0, h * 0.34, "#e8553f");
-        ctx.restore();
+        vole(bas - h * 0.42, h * 0.34);
       } });
     });
 
@@ -546,7 +567,7 @@ export function createRenderer(canvas) {
     for (const { g, p } of gardes) {
       const couleur = COLORS[g.color % COLORS.length];
       scene.push({ y: p.y, f() {
-        const haut = personnage(p, g.fx, couleur, garde(couleur), -1, g.id === youId ? "#fff" : null);
+        const haut = personnage(p, g.fx, couleur, garde(couleur), 1, g.id === youId ? "#fff" : null);
         if (opts.showNames) noms.push({ nom: g.name, x: p.x, y: Math.max(0.3, haut - 0.12) });
       } });
     }
