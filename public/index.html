@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c14">
+<title>Cambriole</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { overscroll-behavior: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); gap: 14px; }
+  .center { justify-content: center; }
+  label { font-weight: 600; opacity: 0.8; font-size: 0.9rem; }
+  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 800; font-size: 1.4rem; }
+  .small { font-size: 0.85rem; opacity: 0.7; }
+  a { color: #ffd54f; }
+  #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
+    grid-template-areas: "top" "rotate" "map" "tip" "actions"; }
+  #play.hidden { display: none; }
+  #top { grid-area: top; } #pmap { grid-area: map; } #tip { grid-area: tip; } #actions { grid-area: actions; }
+  #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 0.85rem; color: #ffd54f; }
+  @media (orientation: landscape) {
+    #play { grid-template-columns: 1fr 210px; grid-template-rows: auto minmax(0,1fr) auto;
+      grid-template-areas: "map top" "map tip" "map actions"; }
+    #rotate { display: none; }
+    #top { flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+    #tip { align-self: center; }
+    #pmap { height: 100%; }
+  }
+  #top { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 10px; font-weight: 800; }
+  #role { padding: 6px 12px; border-radius: 999px; }
+  #role.thief { background: #e53935; }
+  #role.guard { background: #1976d2; }
+  #ptimer { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
+  #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
+  #actions { padding: 10px 14px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
+  #actions button { flex: 1; font-size: 1.1rem; padding: 18px; position: relative; overflow: hidden; }
+  #stealBar { position: absolute; left: 0; bottom: 0; height: 6px; background: #e53935; width: 0; }
+  #tip { font-size: 0.85rem; opacity: 0.75; text-align: center; padding: 0 14px; min-height: 1.2em; }
+  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 8px #e53935; opacity: 0; transition: opacity 0.15s; }
+  #spotted.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <!-- Rejoindre -->
+  <section id="join" class="screen center">
+    <h1><span class="brand">CAMBRIOLE</span></h1>
+    <label for="codeInput">Code de la salle (affiché à la télé)</label>
+    <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
+    <label for="nameInput">Ton nom</label>
+    <input id="nameInput" maxlength="16" autocomplete="nickname">
+    <button id="joinBtn">Rejoindre</button>
+    <p class="small">Pas encore de salle ? Ouvre <a href="/tv">l'écran télé</a> sur la télé ou un ordinateur branché dessus.</p>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="screen hidden">
+    <h1><span class="brand">CAMBRIOLE</span> <span class="small" id="lobbyCode"></span></h1>
+    <div id="lobbyResult"></div>
+    <label>Joueurs</label>
+    <ul class="players" id="lobbyPlayers"></ul>
+    <p id="lobbyHint" class="small"></p>
+    <div style="flex:1"></div>
+    <button id="startBtn" class="hidden">Lancer la partie</button>
+  </section>
+
+  <!-- En partie -->
+  <section id="play" class="screen hidden">
+    <div id="top"><span id="role"></span><span id="ptimer"></span></div>
+    <p id="rotate">↻ Tourne ton téléphone à l'horizontale pour une plus grande carte</p>
+    <canvas id="pmap"></canvas>
+    <p id="tip"></p>
+    <div id="actions">
+      <button id="stealBtn" class="hidden">Voler (maintenir)<span id="stealBar"></span></button>
+      <button id="flashBtn" class="hidden">🔦 Lampe</button>
+    </div>
+  </section>
+  <div id="spotted"></div>
+
+<script type="module">
+import { createRenderer, connect, REASONS } from "/render.js";
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+let pid = store.get("cambriole.pid");
+if (!pid) {
+  pid = "p" + crypto.getRandomValues(new Uint32Array(2)).join("").slice(0, 16);
+  store.set("cambriole.pid", pid);
+}
+
+const params = new URLSearchParams(location.search);
+$("codeInput").value = (params.get("room") || "").toUpperCase();
+$("nameInput").value = store.get("cambriole.name") || "";
+if ($("codeInput").value) $("nameInput").focus();
+
+let conn = null, name = "", code = "";
+let map = null, config = null, state = null, thiefId = null;
+let wakeLock = null;
+
+$("joinBtn").onclick = () => {
+  code = $("codeInput").value.trim().toUpperCase();
+  name = $("nameInput").value.trim();
+  if (!/^[A-Z]{4}$/.test(code)) return alert("Le code fait 4 lettres.");
+  if (!name) return alert("Entre ton nom.");
+  store.set("cambriole.name", name);
+  history.replaceState(null, "", `/?room=${code}`);
+  conn = connect(`/ws/${code}`, onMessage, () => conn.send({ t: "join", pid, name }));
+  show("lobby");
+  $("lobbyCode").textContent = code;
+};
+
+$("startBtn").onclick = () => conn.send({ t: "start" });
+
+function show(id) {
+  for (const s of ["join", "lobby", "play"]) $(s).classList.toggle("hidden", s !== id);
+  if (id === "play") renderer.resize();
+}
+
+function onMessage(m) {
+  if (m.t === "error") alert(m.message);
+  else if (m.t === "lobby") onLobby(m);
+  else if (m.t === "start") onStart(m);
+  else if (m.t === "state") onState(m);
+  else if (m.t === "end") onEnd(m);
+}
+
+let endShowing = false, pendingLobby = null;
+function onLobby(m) {
+  // Juste après la fin, on laisse le résultat affiché quelques secondes.
+  if (endShowing) { pendingLobby = m; return; }
+  show("lobby");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${esc(p.name)}${p.id === m.hostId ? " 👑" : ""}</li>`).join("");
+  const isHost = m.hostId === pid;
+  $("startBtn").classList.toggle("hidden", !isHost);
+  $("startBtn").disabled = !m.canStart;
+  $("startBtn").textContent = m.lastResult ? "Manche suivante" : "Lancer la partie";
+  $("lobbyHint").textContent = m.players.length < 2
+    ? "Il faut au moins 2 joueurs."
+    : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte 👑 lance la partie.");
+  const r = m.lastResult;
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span class="small">${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</span></div>` : "";
+}
+
+let lastEnd = null;
+function onStart(m) {
+  map = m.map; config = m.config; thiefId = m.thiefId; state = null; lastEnd = null;
+  const thief = m.thiefId === pid;
+  $("role").textContent = thief ? "🤫 Tu es le voleur" : "🛡️ Tu es garde";
+  $("role").className = thief ? "thief" : "guard";
+  $("stealBtn").classList.toggle("hidden", !thief);
+  $("flashBtn").classList.toggle("hidden", thief);
+  $("tip").textContent = thief
+    ? "Touche pour marcher. Touche deux fois pour courir (ça fait du bruit !)."
+    : "Touche pour te déplacer. Parlez-vous pour piéger le voleur !";
+  show("play");
+  requestWakeLock();
+}
+
+let wasSpotted = false;
+function onState(m) {
+  if ($("play").classList.contains("hidden")) return;
+  state = m;
+  $("ptimer").textContent = fmt(m.timeLeft);
+  const you = m.you;
+  if (!you) return;
+  if (you.role === "thief") {
+    $("stealBtn").disabled = !you.canSteal && !you.stealing;
+    $("stealBar").style.width = `${Math.round(you.stealProgress * 100)}%`;
+    if (m.exitOpen) $("tip").textContent = "Tout est volé ! Cours vers la sortie verte.";
+    if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
+    wasSpotted = you.spotted;
+    $("spotted").classList.toggle("on", you.spotted);
+  } else {
+    $("flashBtn").disabled = you.flashCd > 0;
+    $("flashBtn").textContent = you.flashLeft > 0 ? "🔦 Allumée !" : you.flashCd > 0 ? `🔦 ${you.flashCd} s` : "🔦 Lampe";
+  }
+}
+
+function onEnd(m) {
+  lastEnd = m;
+  $("spotted").classList.remove("on");
+  releaseWakeLock();
+  const r = m.result;
+  const iWasThief = thiefId === pid;
+  const won = (r.winner === "thief") === iWasThief;
+  alertBanner(`${won ? "🎉 Gagné !" : "😩 Perdu…"} ${REASONS[r.reason]}`);
+  endShowing = true;
+  setTimeout(() => {
+    endShowing = false;
+    if (pendingLobby) onLobby(pendingLobby);
+    pendingLobby = null;
+  }, 2500);
+}
+
+function alertBanner(text) {
+  $("tip").textContent = text;
+}
+
+// ----- Contrôles -----
+const renderer = createRenderer($("pmap"));
+let lastTap = { t: 0, x: 0, y: 0 };
+$("pmap").addEventListener("pointerdown", (e) => {
+  if (!map || !conn) return;
+  e.preventDefault();
+  const p = renderer.toTile(e.clientX, e.clientY);
+  const now = performance.now();
+  const dbl = now - lastTap.t < 350 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 1.5;
+  lastTap = { t: now, x: p.x, y: p.y };
+  conn.send({ t: "move", x: p.x, y: p.y, run: dbl });
+});
+
+const steal = $("stealBtn");
+steal.addEventListener("pointerdown", (e) => { e.preventDefault(); conn.send({ t: "stealStart" }); });
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) steal.addEventListener(ev, () => conn && conn.send({ t: "stealStop" }));
+steal.addEventListener("contextmenu", (e) => e.preventDefault());
+$("flashBtn").onclick = () => conn.send({ t: "flash" });
+
+function frame() {
+  if (!$("play").classList.contains("hidden")) {
+    renderer.draw({ map, state, config, youId: pid, thiefIsYou: thiefId === pid });
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+async function requestWakeLock() {
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+}
+function releaseWakeLock() {
+  try { wakeLock?.release(); } catch {}
+  wakeLock = null;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !$("play").classList.contains("hidden")) requestWakeLock();
+});
+
+function fmt(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+</script>
+</body>
+</html>

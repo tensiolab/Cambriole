@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cambriole — Télé</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/vendor/qrcode.js"></script>
+<style>
+  body { overflow: hidden; }
+  #lobby { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4vw; padding: 6vh 6vw; align-items: center; }
+  #lobby .code { font-size: 14vh; font-weight: 900; letter-spacing: 0.15em; color: #ffd54f; line-height: 1; }
+  #lobby .url { font-size: 2.6vh; opacity: 0.8; margin: 1vh 0 3vh; word-break: break-all; }
+  #qr { background: #fff; color: #1c1f2e; padding: 2vh; border-radius: 2vh; width: 34vh; height: 34vh; display: grid; place-items: center; }
+  #qr img, #qr svg { width: 100%; height: 100%; image-rendering: pixelated; }
+  #lobby h2 { font-size: 3vh; margin: 3vh 0 1.5vh; }
+  #lobby .players li { font-size: 2.6vh; }
+  #lobby .hint { font-size: 2.4vh; opacity: 0.75; margin-top: 2vh; }
+  #lobby .result { font-size: 2.6vh; margin-top: 3vh; }
+  #game { position: fixed; inset: 0; }
+  #map { position: absolute; inset: 9vh 2vw 2vh; width: 96vw; height: 89vh; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; height: 9vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; font-size: 3.2vh; font-weight: 700; }
+  #timer { font-variant-numeric: tabular-nums; font-size: 4.5vh; }
+  #banner { position: absolute; left: 50%; top: 13vh; transform: translateX(-50%); background: rgba(11,12,20,0.88); padding: 3vh 5vw; border-radius: 3vh; font-size: 5vh; font-weight: 900; text-align: center; }
+</style>
+</head>
+<body>
+  <section id="lobby">
+    <div>
+      <h1><span class="brand">CAMBRIOLE</span></h1>
+      <p class="url">Sur votre téléphone, scannez le code QR ou allez sur<br><b id="joinUrl"></b></p>
+      <div class="code" id="code">····</div>
+      <h2>Joueurs</h2>
+      <ul class="players" id="players"></ul>
+      <p class="hint" id="hint">En attente de joueurs…</p>
+      <div id="lastResult"></div>
+    </div>
+    <div style="display:grid;place-items:center"><div id="qr"></div></div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div id="hud">
+      <span id="mapName"></span>
+      <span id="stolen"></span>
+      <span id="timer"></span>
+    </div>
+    <canvas id="map"></canvas>
+    <div id="banner" class="hidden"></div>
+  </section>
+
+<script type="module">
+import { createRenderer, connect, REASONS } from "/render.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let code = (params.get("room") || "").toUpperCase();
+if (!/^[A-Z]{4}$/.test(code)) {
+  const r = await fetch("/api/new");
+  code = (await r.json()).code;
+  history.replaceState(null, "", `/tv?room=${code}`);
+}
+
+const joinUrl = `${location.origin}/?room=${code}`;
+$("code").textContent = code;
+$("joinUrl").textContent = joinUrl;
+try {
+  const qr = qrcode(0, "M");
+  qr.addData(joinUrl);
+  qr.make();
+  $("qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+} catch {
+  $("qr").textContent = joinUrl;
+}
+
+const renderer = createRenderer($("map"));
+let map = null, config = null, state = null, thiefName = "";
+let replay = null; // { trail, start }
+let pendingLobby = null;
+
+function showLobby(m) {
+  $("game").classList.add("hidden");
+  $("lobby").classList.remove("hidden");
+  $("players").innerHTML = m.players.map((p) => `<li>${esc(p.name)}</li>`).join("");
+  $("hint").textContent = m.players.length < 2
+    ? "Il faut au moins 2 joueurs."
+    : `Prochain voleur : ${m.nextThief}. L'hôte lance la partie depuis son téléphone.`;
+  const r = m.lastResult;
+  $("lastResult").innerHTML = r
+    ? `<div class="result ${r.winner}">Dernière manche : ${REASONS[r.reason]} (${esc(r.thiefName)}, ${r.stolen}/${r.total} œuvres)</div>`
+    : "";
+}
+
+function showGame() {
+  $("lobby").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  renderer.resize();
+}
+
+connect(`/ws/${code}?role=tv`, (m) => {
+  if (m.t === "lobby") {
+    if (replay) pendingLobby = m; // on laisse le replay se terminer
+    else showLobby(m);
+  } else if (m.t === "start") {
+    map = m.map; config = m.config; thiefName = m.thiefName; state = null; replay = null;
+    $("mapName").textContent = map.name;
+    showGame();
+    banner(`${esc(thiefName)} est le voleur !`, 2500);
+  } else if (m.t === "state") {
+    state = m;
+    $("timer").textContent = fmt(m.timeLeft);
+    const n = m.arts.filter((a) => a.stolen).length;
+    $("stolen").textContent = m.exitOpen ? "Tout est volé — la sortie est ouverte !" : `Œuvres volées : ${n}/${m.arts.length}`;
+  } else if (m.t === "end") {
+    map = m.map || map;
+    replay = { trail: m.result.trail, start: performance.now() };
+    state = state && { ...state, thief: null, noises: [] };
+    banner(REASONS[m.result.reason], 0);
+    setTimeout(() => {
+      replay = null;
+      $("banner").classList.add("hidden");
+      if (pendingLobby) showLobby(pendingLobby);
+      pendingLobby = null;
+    }, 9000);
+  }
+});
+
+function frame() {
+  if (!$("game").classList.contains("hidden")) {
+    const trailProgress = replay ? Math.min(1, (performance.now() - replay.start) / 6000) : 1;
+    renderer.draw({ map, state, config, showNames: true, trail: replay?.trail, trailProgress });
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+let bannerTimer;
+function banner(html, ms) {
+  const b = $("banner");
+  b.innerHTML = html;
+  b.classList.remove("hidden");
+  clearTimeout(bannerTimer);
+  if (ms) bannerTimer = setTimeout(() => b.classList.add("hidden"), ms);
+}
+function fmt(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+</script>
+</body>
+</html>
