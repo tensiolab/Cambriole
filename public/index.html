@@ -3,59 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f8efda">
+<meta name="theme-color" content="#14141f">
 <title>Cambriole</title>
 <link rel="stylesheet" href="/style.css">
 <style>
   body { overscroll-behavior: none; }
   .screen { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); gap: 10px; overflow-y: auto; }
-  .screen h1 { font-size: 4rem; text-align: center; }
-  #lobby h1 { font-size: 2rem; white-space: nowrap; }
-  #join .case { flex: 1 1 200px; min-height: 90px; max-height: 420px; }
+  label { font-size: 1.05rem; }
+  a { color: var(--or); }
+
+  #join { background: linear-gradient(rgba(13,13,20,0) 22%, var(--nuit) 56%), url("/images/salle.webp") 38% 0 / auto 62% no-repeat; }
+  #join h1 { font-size: 4.4rem; text-align: center; }
+  #join .figurine { flex: 1 1 160px; min-height: 90px; max-height: 420px; width: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(8px 6px 0 rgba(13,13,20,0.55)); }
   #join p { margin: 6px 0 0; }
   #join button { margin-top: 6px; }
-  label { font-size: 1.05rem; }
-  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: "Rakkas", Georgia, serif; font-size: 1.6rem; }
-  a { color: var(--bleu); }
-  #lobbyCode { font-family: "Rakkas", Georgia, serif; font-size: 1.3rem; color: #fff; background: var(--bleu); border: 3px solid var(--encre); box-shadow: inset 0 0 0 3px var(--vert); padding: 4px 14px 0; letter-spacing: 0.1em; vertical-align: middle; }
-  #lobby .players { gap: 12px 14px; }
-  #lobby .players svg { width: 66px; height: 92px; }
-  #lobbyHint { margin: 0; }
-  .soundBtn { padding: 6px 8px; background: var(--blanc); box-shadow: none; line-height: 0; }
-  .soundBtn:active:not(:disabled) { transform: none; box-shadow: none; }
-  .soundBtn svg { width: 28px; height: 28px; }
+  #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 1.5rem; }
+
+  #lobby { background: linear-gradient(rgba(13,13,20,0.7), var(--nuit) 70%), url("/images/salle.webp") 60% 0 / auto 100% no-repeat; }
+  #lobby h1 { font-size: 2.2rem; white-space: nowrap; }
   .titleRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #lobbyCode { font: 700 1.2rem Arial, Helvetica, sans-serif; color: var(--encre); background: var(--creme); padding: 5px 10px; letter-spacing: 0.1em; vertical-align: middle; -webkit-text-stroke: 0; }
+  #lobby .players { gap: 14px 10px; }
+  #lobby .players li { width: calc(25% - 8px); }
+  #lobby .players .figurine { height: 104px; }
+  #lobby .players span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  #lobbyHint { margin: 0; }
+  #lobbyResult .result { display: flex; align-items: center; gap: 14px; }
+  #lobbyResult .figurine { height: 96px; }
+
   #play { padding: 0; gap: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0,1fr) auto auto;
     grid-template-areas: "top" "rotate" "map" "tip" "actions"; overflow: hidden; }
   #play.hidden { display: none; }
   #top { grid-area: top; } #pmap { grid-area: map; } #tip { grid-area: tip; } #actions { grid-area: actions; }
-  #rotate { grid-area: rotate; margin: 0; text-align: center; font-size: 1rem; }
-  #top { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 8px; }
-  #role { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.25rem; border: 3px solid var(--encre); padding: 2px 12px 2px 6px; color: #fff; }
-  #role svg { width: 32px; height: 45px; margin: -4px 0; }
-  #role.thief { background: var(--rouge); }
-  #role.guard { background: var(--bleu); }
-  #ptimer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 1.7rem; line-height: 1; background: var(--blanc); border: 3px solid var(--encre); padding: 8px 12px 4px; }
+  #rotate { grid-area: rotate; margin: 0; padding: 0 14px 6px; text-align: center; font-size: 1rem; }
+  #top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 14px 8px; }
+  /* Rôle : le visage du personnage dans une petite case */
+  #role { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; padding-right: 12px; color: var(--encre); background: var(--creme); height: 50px; overflow: hidden; white-space: nowrap; }
+  #role .figurine { width: 50px; height: 50px; object-fit: cover; background: #6f9db1; border-right: 3px solid var(--encre); }
+  #role.thief .figurine { object-view-box: inset(0% 28% 72% 30%); background: #a34a2a; }
+  #role.guard .figurine { object-view-box: inset(0% 34% 75% 34%); }
+  #ptimer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 1.7rem; line-height: 50px; height: 50px; padding: 3px 12px 0; background: var(--creme); color: var(--encre); }
+  .soundBtn { padding: 0; width: 50px; height: 50px; display: grid; place-items: center; background: none; border-color: var(--creme); color: var(--creme); box-shadow: none; }
+  .soundBtn:active:not(:disabled) { transform: none; box-shadow: none; }
+  .soundBtn svg { width: 26px; height: 26px; }
   #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
-  #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--cartouche); border: 3px solid var(--encre); padding: 4px 10px; min-height: 1.6em; }
+  #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--creme); color: var(--encre); padding: 6px 10px; }
   #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
   #actions button { flex: 1; padding: 18px 12px 16px; position: relative; overflow: hidden; }
-  #stealBtn:not(:disabled) { background: var(--rouge); color: #fff; }
-  #stealBar { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--or); border-top: 2px solid var(--encre); width: 0; }
+  #stealBtn:not(:disabled) { background: var(--orange); }
+  #stealBar { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--creme); border-top: 2px solid var(--encre); width: 0; }
   @media (orientation: landscape) {
     #play { grid-template-columns: minmax(0,1fr) 210px; grid-template-rows: auto minmax(0,1fr) auto;
       grid-template-areas: "map top" "map tip" "map actions"; }
     #rotate { display: none; }
-    #top { flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
-    #tip { align-self: center; margin: 0 14px; }
-    #pmap { padding: 0; }
-    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: start; }
-    #join .case { grid-column: 1; grid-row: 2 / 9; max-height: none; height: 100%; }
-    #join h1 { grid-column: 1; grid-row: 1; font-size: 3rem; }
+    #top { flex-wrap: wrap; }
+    #role { width: 100%; }
+    #tip { align-self: center; }
+    #ptimer { flex: 1; text-align: center; }
+    #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: start; background: linear-gradient(90deg, rgba(13,13,20,0) 25%, var(--nuit) 55%), url("/images/salle.webp") 0 50% / auto 130% no-repeat; }
+    #join .figurine { grid-column: 1; grid-row: 2 / 9; height: calc(100vh - 100px); }
+    #join h1 { grid-column: 1; grid-row: 1; font-size: 3.4rem; }
     #join p { font-size: 0.95rem; }
-    #join > :not(h1):not(.case) { grid-column: 2; }
+    #join > :not(h1):not(.figurine) { grid-column: 2; }
   }
-  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--rouge); opacity: 0; transition: opacity 0.15s; }
+  #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--orange); opacity: 0; transition: opacity 0.15s; }
   #spotted.on { opacity: 1; }
 </style>
 </head>
@@ -63,7 +74,7 @@
   <!-- Rejoindre -->
   <section id="join" class="screen">
     <h1><span class="brand">Cambriole</span></h1>
-    <div class="case" id="cover"></div>
+    <img class="figurine" src="/images/voleur.webp" alt="Le voleur, masqué, une toile roulée sous le bras">
     <label for="codeInput">Code de la salle (affiché à la télé)</label>
     <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
     <label for="nameInput">Ton nom</label>
@@ -101,7 +112,7 @@
 
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
-import { COLORS, couvertureSVG, gardeSVG, hautParleurSVG, voleurSVG } from "/dessin.js";
+import { COLORS, figurine, habiller, hautParleurSVG } from "/images.js";
 import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -109,8 +120,6 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-
-$("cover").innerHTML = couvertureSVG();
 
 // Le voleur est assis à côté des gardes : pendant une manche, son téléphone ne fait
 // jamais de bruit. Seuls les gardes entendent leur lampe.
@@ -170,7 +179,8 @@ function onLobby(m) {
   myColor = m.players.find((p) => p.id === pid)?.color ?? myColor;
   if (endShowing) { pendingLobby = m; return; }
   show("lobby");
-  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${gardeSVG(COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
+  $("lobbyPlayers").innerHTML = m.players.map((p) => `<li>${figurine("garde", COLORS[p.color % COLORS.length])}<span>${esc(p.name)}${p.id === m.hostId ? " ★" : ""}</span></li>`).join("");
+  habiller($("lobbyPlayers"));
   const isHost = m.hostId === pid;
   $("startBtn").classList.toggle("hidden", !isHost);
   $("startBtn").disabled = !m.canStart;
@@ -179,14 +189,16 @@ function onLobby(m) {
     ? "Il faut au moins 2 joueurs."
     : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : " L'hôte ★ lance la partie.");
   const r = m.lastResult;
-  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${REASONS[r.reason]}<br><span>${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</span></div>` : "";
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${figurine(r.winner === "thief" ? "voleur" : "garde-portrait")}<div>${REASONS[r.reason]}<br>${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres.</div></div>` : "";
+  habiller($("lobbyResult"));
 }
 
 let lastEnd = null;
 function onStart(m) {
   map = m.map; config = m.config; thiefId = m.thiefId; state = null; lastEnd = null;
   const thief = m.thiefId === pid;
-  $("role").innerHTML = thief ? `${voleurSVG("face")}Tu es le voleur` : `${gardeSVG(COLORS[myColor % COLORS.length])}Tu es garde`;
+  $("role").innerHTML = thief ? `${figurine("voleur")}Tu es le voleur` : `${figurine("garde", COLORS[myColor % COLORS.length])}Tu es garde`;
+  habiller($("role"));
   $("role").className = thief ? "thief" : "guard";
   $("stealBtn").classList.toggle("hidden", !thief);
   $("flashBtn").classList.toggle("hidden", thief);

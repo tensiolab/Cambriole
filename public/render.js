@@ -2,10 +2,9 @@
 // Le décor (murs, parquets) est peint une seule fois, en version éclairée et en version nuit.
 // Les lampes des gardes découpent la version éclairée par-dessus la nuit.
 
-export const ENCRE = "#0d0d14";
+import { COLORS, garde, image, prete } from "./images.js";
 
-/** Une couleur d'uniforme par garde. */
-export const COLORS = ["#346ea5", "#c86e28", "#50824a", "#785091", "#b5506e", "#b8942a", "#2b8580", "#7d5a40"];
+const ENCRE = "#0d0d14";
 
 const MARGE = 0.12; // en cases, pour que le contour d'encre ne soit pas coupé
 const FACE = 0.78; // hauteur visible de la face des murs
@@ -34,44 +33,9 @@ const SALLES = [
 
 // ---------- Images ----------
 
-const images = new Map();
-function image(nom) {
-  let i = images.get(nom);
-  if (!i) {
-    i = new Image();
-    i.src = `/images/${nom}.webp`;
-    images.set(nom, i);
-  }
-  return i;
-}
-const prete = (i) => i.complete && i.naturalWidth > 0;
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
 const DECOR = ["parquet", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
 for (const n of [...DECOR, ...OBJETS.map((o) => `objet-${o}`), "garde", "voleur"]) image(n);
-
-/** Le garde, avec l'uniforme noir repeint à la couleur du joueur. */
-const uniformes = new Map();
-function garde(couleur) {
-  if (uniformes.has(couleur)) return uniformes.get(couleur);
-  const i = image("garde");
-  if (!prete(i)) return null;
-  const c = document.createElement("canvas");
-  c.width = i.naturalWidth;
-  c.height = i.naturalHeight;
-  const g = c.getContext("2d");
-  g.drawImage(i, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height);
-  const cible = [1, 3, 5].map((k) => parseInt(couleur.slice(k, k + 2), 16));
-  for (let k = 0; k < d.data.length; k += 4) {
-    const max = Math.max(d.data[k], d.data[k + 1], d.data[k + 2]);
-    const min = Math.min(d.data[k], d.data[k + 1], d.data[k + 2]);
-    // Gris sombre du tissu, sans toucher au trait noir ni aux couleurs
-    if (max > 26 && max < 85 && max - min < 26 && d.data[k + 2] >= d.data[k]) for (let j = 0; j < 3; j++) d.data[k + j] = Math.min(255, (cible[j] * max) / 50);
-  }
-  g.putImageData(d, 0, 0);
-  uniformes.set(couleur, c);
-  return c;
-}
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
 const reduites = new Map();

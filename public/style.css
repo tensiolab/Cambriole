@@ -1,25 +1,19 @@
-/* Vieux musée d'art français, dessiné en ligne claire : encre, aplats, cartouches de narration. */
+/* Bande dessinée franco-belge, musée la nuit : encre, bleu nuit, crème et orangé du parquet. */
 @font-face { font-family: "Rakkas"; src: url("/fonts/rakkas.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Patrick Hand"; src: url("/fonts/patrick-hand.woff2") format("woff2"); font-display: swap; }
 
 :root {
-  --encre: #1d1a26;
-  --papier: #f8efda;
-  --blanc: #fffaf0;
-  --cartouche: #ffe08a;
-  --or: #f2c14a;
-  --or-ombre: #b9822a;
-  --rouge: #d8372f;
-  --bleu: #245a9e;
-  --vert: #2f7d55;
-  --mur: #3d7d6b;
-  --mur-raye: #387463;
-  --boiserie: #f1e2bd;
+  --encre: #0d0d14;
+  --nuit: #14141f;
+  --creme: #f1ddaa;
+  --or: #e9b44c;
+  --orange: #e0692f;
+  --bleu: #6f9db1;
 }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%;
-  background: var(--papier); color: var(--encre);
+  background: var(--nuit); color: var(--creme);
   font-family: "Patrick Hand", "Comic Sans MS", sans-serif; font-size: 18px; line-height: 1.25;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -29,7 +23,7 @@ h1 { margin: 0; font-weight: 400; }
 
 /* Titre d'album */
 .brand {
-  font-family: "Rakkas", Georgia, serif; color: var(--rouge); letter-spacing: 0.02em; line-height: 0.9;
+  font-family: "Rakkas", Georgia, serif; color: var(--orange); letter-spacing: 0.02em; line-height: 0.9;
   -webkit-text-stroke: 0.14em var(--encre); paint-order: stroke fill;
 }
 
@@ -39,25 +33,20 @@ button {
   background: var(--or); box-shadow: 0 5px 0 var(--encre); touch-action: manipulation;
 }
 button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--encre); }
-button:disabled { background: #d9cfb8; color: #6d6675; box-shadow: 0 2px 0 var(--encre); }
+button:disabled { background: #5b5966; color: #c9c5cf; box-shadow: 0 2px 0 var(--encre); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
 input {
   font: inherit; font-size: 1.25rem; padding: 10px 14px; width: 100%;
-  border: 3px solid var(--encre); border-radius: 8px; background: var(--blanc); color: var(--encre);
+  border: 3px solid var(--encre); border-radius: 8px; background: #fffaf0; color: var(--encre);
 }
 
 /* Cartouche de narration */
-.cartouche { background: var(--cartouche); border: 3px solid var(--encre); padding: 0.35em 0.8em; }
+.cartouche { background: var(--creme); color: var(--encre); border: 3px solid var(--encre); padding: 0.35em 0.8em; }
 
-/* Case de bande dessinée */
-.case { border: 3px solid var(--encre); overflow: hidden; background: #23477f; }
-.case svg { display: block; width: 100%; height: 100%; }
-
+.figurine { display: block; }
 .players { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; }
 .players li { text-align: center; }
-.players svg { display: block; margin: 0 auto; }
-.players span { display: inline-block; background: var(--blanc); border: 2px solid var(--encre); padding: 0 0.5em; white-space: nowrap; }
+.players .figurine { margin: 0 auto; }
+.players span { display: inline-block; background: var(--creme); color: var(--encre); border: 2px solid var(--encre); padding: 0 0.4em; white-space: nowrap; }
 
-.result { background: var(--blanc); border: 3px solid var(--encre); padding: 0.5em 0.8em; }
-.result.thief { border-left-width: 14px; border-left-color: var(--rouge); }
-.result.guards { border-left-width: 14px; border-left-color: var(--bleu); }
+.result { background: var(--creme); color: var(--encre); border: 3px solid var(--encre); padding: 0.4em 0.8em; }
