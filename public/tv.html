@@ -40,6 +40,15 @@
   #hud #timer { font-family: "Rakkas", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 4.6vh; line-height: 1; padding-top: 1.7vh; }
   #game.alarm::after { content: ""; position: absolute; inset: 0; pointer-events: none; animation: alarme 0.9s ease-in-out infinite; }
   @keyframes alarme { 50% { box-shadow: inset 0 0 12vh rgba(224,105,47,0.95); } }
+  #legende { display: none; }
+  #game.essai #map { height: 69vh; }
+  #game.essai #legende { position: absolute; left: 2vw; right: 12vw; bottom: 1.5vh; height: 18.5vh; display: grid; gap: 1vh; }
+  #legende > div { display: grid; grid-template-columns: 7vw repeat(5, 1fr); align-items: center; background: var(--creme); color: var(--encre); border: 0.4vh solid var(--encre); padding: 0 1vw; }
+  #legende > div > b { font: 3vh "Rakkas", Georgia, serif; padding-top: 0.6vh; }
+  #legende .action { display: flex; align-items: center; gap: 1.1vw; }
+  #legende .icone { zoom: calc(6.6vh / 52px); flex: none; }
+  #legende .action b { display: block; font-size: 2.5vh; line-height: 1; }
+  #legende small { font-size: 2vh; line-height: 1; }
   #banner small { display: block; font-size: 4vh; line-height: 1.2; margin-top: 1.5vh; }
   #banner.replay small { display: inline; font-size: 3vh; margin: 0 0 0 1vw; }
   .podium { margin: 0; padding-left: 1.6em; font-size: 2.8vh; } .podium li { break-inside: avoid; margin-bottom: 0.7vh; }
@@ -90,6 +99,7 @@
       <span id="timer" class="cartouche"></span>
     </div>
     <canvas id="map"></canvas>
+    <div id="legende"></div>
     <div id="banner" class="hidden"></div>
   </section>
 
@@ -101,7 +111,8 @@
 
 <script type="module">
 import { createRenderer, connect, REASONS } from "/render.js";
-import { COLORS, figurine, habiller } from "/images.js";
+import { ACTIONS, COLORS, figurine, habiller, ICONES } from "/images.js";
+import { createFilm } from "/film.js";
 import { createSound } from "/sound.js";
 import { createTvSounds } from "/tv-sounds.js";
 
@@ -144,8 +155,8 @@ try {
 
 const renderer = createRenderer($("map"));
 let map = null, config = null, state = null, thiefName = "";
-let replay = null; // { trail, start }
-let pendingLobby = null;
+let replay = null; // { film, start, played }
+let pendingLobby = null, endTimer;
 let knownPlayers = null;
 
 function showLobby(m) {
@@ -156,7 +167,7 @@ function showLobby(m) {
   habiller($("players"));
   $("hint").textContent = m.players.length < 2
     ? "Il faut au moins 2 joueurs."
-    : `Prochain voleur : ${m.nextThief}. L'hôte ★ lance la partie.`;
+    : `Prochain voleur : ${m.nextThief}. Lieu : ${m.maps.find((l) => l.id === m.mapChoice)?.name ?? "au hasard"}. L'hôte ★ lance la partie.`;
   const r = m.lastResult;
   $("lastResult").innerHTML = r
     ? `<div class="result ${r.winner}">${REASONS[r.reason]} (${r.stolen}/${r.total} œuvres)</div>`
@@ -180,12 +191,17 @@ connect(`/ws/${code}?role=tv`, (m) => {
     else showLobby(m);
   } else if (m.t === "start") {
     map = m.map; config = m.config; thiefName = m.thiefName; state = null; replay = null;
+    clearTimeout(endTimer);
+    pendingLobby = null;
+    $("game").classList.remove("alarm");
+    $("game").classList.toggle("essai", m.practice);
     $("mapName").textContent = map.name;
     showGame();
     tvSounds.reset();
     sound.music("play", { after: 1.8 });
     sound.play("start");
-    banner(`${figurine("voleur")}<span>${esc(thiefName)} est le voleur !<small>Gardes, découvrez votre talent sur votre téléphone</small></span>`, 5500);
+    if (m.practice) banner(`${figurine("voleur")}<span>Manche d'essai !<small>30 secondes pour essayer vos boutons. Rien ne compte, et tout le monde voit le voleur.</small></span>`, 4000);
+    else banner(`${figurine("voleur")}<span>${esc(thiefName)} est le voleur !<small>${map.note ? esc(map.note) : "Gardes, découvrez votre talent sur votre téléphone."}</small><small>L'œuvre sous l'étoile vaut double.</small></span>`, 6000);
   } else if (m.t === "state") {
     state = m;
     const { effects, mood } = tvSounds.update(m, performance.now() / 1000, map.w);
@@ -195,31 +211,55 @@ connect(`/ws/${code}?role=tv`, (m) => {
     const n = m.arts.filter((a) => a.stolen).length;
     $("stolen").textContent = m.alarm ? "Alarme ! Deux sorties sont ouvertes" : `Œuvres volées : ${n}/${m.artsNeeded}`;
     $("game").classList.toggle("alarm", m.alarm);
+  } else if (m.t === "end" && m.practice) {
+    endTimer = setTimeout(endReplay, 2500);
+    replay = {}; // garde l'accueil en attente
+    banner(`${figurine("garde-portrait")}<span>L'essai est fini<small>À vous de jouer !</small></span>`, 0);
   } else if (m.t === "end") {
     map = m.map || map;
-    replay = { trail: m.result.trail, coins: m.result.coins, start: performance.now() };
-    state = state && { ...state, thief: null, noises: [], smokes: [], bonks: [], footprints: [], searched: [], cams: [] };
+    replay = { film: state && m.film?.frames.length > 1 ? createFilm(m.film, { map, ...state }) : null, start: performance.now() + BANNER_MS, played: 0, end: REASONS[m.result.reason] };
     $("game").classList.remove("alarm");
     banner(`${figurine(m.result.winner === "thief" ? "voleur" : "garde-portrait")}<span>${REASONS[m.result.reason]}${m.result.corruptName ? `<small>${esc(m.result.corruptName)} était le garde corrompu !</small>` : ""}</span>`, 0);
-    setTimeout(() => replay && $("banner").classList.add("replay"), 2200);
-    sound.music("play", { after: 3.2 }); // la version calme accompagne le replay
+    sound.music("play", { after: 3.2 }); // la version calme accompagne la reconstitution
     sound.play(m.result.reason);
-    setTimeout(() => {
-      replay = null;
-      $("banner").classList.add("hidden");
-      if (pendingLobby) showLobby(pendingLobby);
-      pendingLobby = null;
-    }, 9000);
+    endTimer = setTimeout(endReplay, BANNER_MS + (replay.film ? replay.film.duration * 1000 + 2500 : 1500));
   }
 });
 
+const BANNER_MS = 2600; // le résultat, avant la reconstitution
+function endReplay() {
+  replay = null;
+  $("banner").classList.add("hidden");
+  if (pendingLobby) showLobby(pendingLobby);
+  pendingLobby = null;
+}
+
+/** Une image de la reconstitution : le bandeau raconte, les bruitages suivent. */
+function projeter({ film, start, end }) {
+  const t = (performance.now() - start) / 1000;
+  const shot = film.at(t);
+  const b = $("banner");
+  if (!b.classList.contains("replay")) {
+    b.innerHTML = "<span></span>";
+    b.classList.add("replay");
+  }
+  const text = (t > film.duration - 0.3 ? end : shot.caption) || "La reconstitution du casse…";
+  if (b.textContent !== text) b.firstChild.textContent = text;
+  for (; replay.played < shot.sounds.length; replay.played++) sound.play(shot.sounds[replay.played].sound);
+  renderer.draw({ map, state: shot.state, config, showNames: true, replay: shot });
+}
+
 function frame() {
   if (!$("game").classList.contains("hidden")) {
-    const trailProgress = replay ? Math.min(1, Math.max(0, performance.now() - replay.start - 2200) / 5600) : 1;
-    renderer.draw({ map, state, config, showNames: true, trail: replay?.trail, coins: replay?.coins, trailProgress });
+    if (replay?.film && performance.now() >= replay.start) projeter(replay);
+    else renderer.draw({ map, state, config, showNames: true });
   }
   requestAnimationFrame(frame);
 }
+
+// Rappel des boutons sous le plan, pendant l'essai
+$("legende").innerHTML = [["Voleur", "thief"], ["Gardes", "guard"]].map(([titre, role]) => `<div><b>${titre}</b>${ACTIONS[role]
+  .map(([icone, nom, aide]) => `<span class="action"><span class="icone">${icone === "voler" ? ICONES.voler("objet-vase") : ICONES[icone]}</span><span><b>${nom}</b><small>${aide}</small></span></span>`).join("")}</div>`).join("");
 frame();
 
 let bannerTimer;

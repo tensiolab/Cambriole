@@ -79,13 +79,18 @@ export class Room extends DurableObject<Env> {
     if (!info.pid) return;
 
     if (msg.t === "start") {
-      if (this.game.start(info.pid)) {
+      if (this.game.start(info.pid, !!msg.practice)) {
         const start = this.game.startInfo();
         for (const [c, ci] of this.clients) {
           this.send(c, { ...start, you: ci.kind === "player" ? ci.pid : null });
         }
         this.startLoop();
       }
+      return;
+    }
+
+    if (msg.t === "map") {
+      if (this.game.setMap(info.pid, typeof msg.id === "string" ? msg.id : null)) this.broadcastLobby();
       return;
     }
 
@@ -144,7 +149,12 @@ export class Room extends DurableObject<Env> {
     if (!this.loop) return;
     this.stopLoop();
     const res = this.game.lastResult;
-    if (res) this.broadcast({ t: "end", result: res, map: this.lastMap });
+    if (this.game.practice) this.broadcast({ t: "end", practice: true });
+    else if (res) {
+      const end = { t: "end", result: res, map: this.lastMap };
+      // La reconstitution se regarde ensemble, à la télé
+      for (const [ws, info] of this.clients) this.send(ws, info.kind === "tv" ? { ...end, film: this.game.film } : end);
+    }
     this.broadcastLobby();
   }
 

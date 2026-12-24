@@ -22,7 +22,7 @@ export interface PodiumRow {
   title: string;
 }
 
-export const POINTS = { art: 1, escape: 3, caught: 2, catcher: 1, dawn: 2, corrupt: 3 };
+export const POINTS = { art: 1, star: 1 /* en plus : l'œuvre vedette compte double */, escape: 3, caught: 2, catcher: 1, dawn: 2, corrupt: 3 };
 
 export function newRecord(name: string): Record {
   return {

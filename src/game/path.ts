@@ -78,6 +78,8 @@ export function lineOfSight(map: ParsedMap, ax: number, ay: number, bx: number, 
     const x = ax + ((bx - ax) * i) / steps;
     const y = ay + ((by - ay) * i) / steps;
     if (!isWalkable(map, Math.floor(x), Math.floor(y))) return false;
+    // La tapisserie d'un passage secret cache ce qu'il y a derrière
+    if (map.passages.some((p) => p.x === Math.floor(x) && p.y === Math.floor(y))) return false;
   }
   return true;
 }

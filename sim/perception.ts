@@ -8,7 +8,7 @@ export interface Speech { from: string; at: number; kind: "je-vais" | "je-le-voi
 
 export interface GameMapInfo {
   id: string; w: number; h: number; rows: string[];
-  arts: Pt[]; exits: Pt[]; doors: Pt[]; closets: Pt[]; cameras: Pt[];
+  arts: Pt[]; exits: Pt[]; doors: Pt[]; closets: Pt[]; cameras: Pt[]; passages: Pt[];
 }
 
 export interface Percept {
@@ -17,6 +17,7 @@ export interface Percept {
   alarm: boolean;
   openExits: Pt[];
   arts: { x: number; y: number; stolen: boolean }[];
+  star: number;
   noises: { x: number; y: number; age: number }[];
   footprints: { x: number; y: number; age: number }[];
   guards: { id: string; x: number; y: number; fx: number; fy: number; flash: boolean; power: string | null; stunned: boolean }[];
@@ -38,7 +39,7 @@ export function readMap(start: any): GameMapInfo {
       if (c === "A") arts.push({ x, y });
       if (c === "E") exits.push({ x, y });
     }));
-  return { id: m.id, w: m.w, h: m.h, rows: m.rows.map((r: string) => r.replace(/[TG]/g, ".")), arts, exits, doors: m.doors, closets: m.closets, cameras: m.cameras };
+  return { id: m.id, w: m.w, h: m.h, rows: m.rows.map((r: string) => r.replace(/[TG]/g, ".")), arts, exits, doors: m.doors, closets: m.closets, cameras: m.cameras, passages: m.passages };
 }
 
 /** Copie champ par champ de ce qui est dessiné : un champ envoyé mais non affiché n'arrive pas ici. */
@@ -51,6 +52,7 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     alarm: m.alarm,
     openExits: m.openExits,
     arts: m.arts,
+    star: m.star,
     noises: m.noises,
     footprints: m.footprints,
     guards: m.guards.map((g: any) => ({ id: g.id, x: g.x, y: g.y, fx: g.fx, fy: g.fy, flash: g.flash, power: g.power, stunned: g.stunned })),
