@@ -29,7 +29,7 @@
   #lobby .players span { max-width: 100%; font-size: 0.9rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
   #lobbyHint { margin: 0; }
   /* Choix du lieu : une vignette du plan par carte */
-  #lieux { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #lieux { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   #lieux button { padding: 0 0 5px; font: 0.86rem/1.05 "Patrick Hand", "Comic Sans MS", sans-serif; background: var(--creme); overflow: hidden; display: flex; flex-direction: column; gap: 5px; align-items: center; justify-content: flex-start; box-shadow: 0 3px 0 var(--encre); }
   #lieux button[aria-pressed="true"] { background: #63d471; box-shadow: 0 3px 0 var(--encre), 0 0 0 4px #63d471; }
   #lieux .vignette { width: 100%; aspect-ratio: 33 / 19; background: #1b1c2a center / cover; border-bottom: 2px solid var(--encre); color: var(--or); font: 2.1rem/1.45 "Rakkas", Georgia, serif; text-align: center; }
@@ -56,7 +56,7 @@
   #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--creme); color: var(--encre); padding: 6px 10px; }
   /* Actions en icônes. Gris : impossible. Doré : disponible. Vert qui bat : possible ici, tout de suite. Bleu : en cours. */
   #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; }
-  #actions button { -webkit-touch-callout: none; height: 74px; padding: 6px; position: relative; display: grid; grid-template-columns: 100%; place-items: center; }
+  #actions button { -webkit-touch-callout: none; height: 74px; padding: 6px; position: relative; isolation: isolate; touch-action: none; display: grid; grid-template-columns: 100%; place-items: center; }
   #actions button:disabled { background: #34343f; }
   #actions button:disabled .icone { filter: grayscale(1) brightness(0.8); opacity: 0.45; }
   #actions button.ici { background: #63d471; animation: battre 0.9s ease-in-out infinite alternate; }
@@ -71,13 +71,15 @@
   /* Nombre restant, ou secondes d'attente */
   .pastille { position: absolute; right: -5px; top: -8px; min-width: 27px; padding: 4px 5px 1px; font-size: 1.05rem; line-height: 1; text-align: center; color: var(--encre); background: var(--creme); border: 2px solid var(--encre); border-radius: 14px; }
   .pastille:empty { display: none; }
-  .jauge { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--creme); border-radius: 0 0 0 6px; width: 0; }
+  /* Action qui prend du temps : le bouton se remplit de bas en haut */
+  .jauge { position: absolute; z-index: -1; inset: auto 0 0; height: 0; border-radius: 0 0 6px 6px; background: linear-gradient(0deg, #2fa84a, #ffe14d) bottom / 100% 68px; transition: height 0.12s linear; }
+  .jauge.vide { transition: none; }
   /* Pendant l'essai, chaque bouton porte aussi son nom */
   .nom { display: none; font-size: 0.82rem; line-height: 1; white-space: nowrap; }
   #play.essai .nom { display: block; }
   #play.essai #actions button { height: 92px; align-content: space-evenly; padding: 4px 0 3px; }
   #planBtn { position: absolute; right: 8px; bottom: 12px; padding: 7px 10px 5px; font-size: 1rem; background: var(--creme); }
-  #lives { position: absolute; left: 8px; top: 6px; font-size: 1rem; white-space: nowrap; color: var(--encre); background: var(--creme); }
+  #lives { position: absolute; left: 8px; bottom: 12px; font-size: 1rem; white-space: nowrap; color: var(--encre); background: var(--creme); }
   #lives:empty { display: none; }
   .check { display: flex; gap: 10px; align-items: center; }
   .check input { width: 26px; height: 26px; flex: none; }
@@ -294,7 +296,8 @@ function action(id, { icone, objet = "", possible, ici = false, actif = false, p
   b.classList.toggle("ici", possible && ici && !actif);
   b.classList.toggle("on", possible && actif);
   b.children[1].textContent = pastille;
-  b.children[2].style.width = `${Math.round(jauge * 100)}%`;
+  b.children[2].style.height = `${Math.round(jauge * 100)}%`;
+  b.children[2].classList.toggle("vide", !jauge);
 }
 
 /** Numéro de l'œuvre encore en place la plus proche du voleur. */
@@ -333,7 +336,7 @@ function onState(m) {
     const debout = !you.stunned;
     action("flashBtn", { icone: "lampe", possible: debout && (you.flashLeft > 0 || !you.flashCd), actif: you.flashLeft > 0, pastille: you.flashLeft > 0 ? "" : you.flashCd || "" });
     action("powerBtn", { icone: aim ? "annuler" : you.power, possible: debout && !you.powerCd, actif: !!aim, pastille: you.powerCd || "", nom: aim ? "Annuler" : POWERS[you.power].name });
-    action("searchBtn", { icone: "fouiller", possible: debout && you.canSearch, ici: true, actif: you.searchProgress > 0, jauge: you.searchProgress });
+    action("searchBtn", { icone: "fouiller", possible: debout && you.canSearch, ici: true, actif: !!you.searchProgress, jauge: you.searchProgress });
   }
 }
 
@@ -370,6 +373,7 @@ function tipFor(m, you) {
   if (aim) return POWERS[aim].tip;
   if (you.role === "thief") {
     if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
+    if (m.thief.lit) return "Tu es dans la lumière ! Sors-en avant que le cadran rouge soit plein !";
     if (you.bonkTarget) return "Un garde à portée ! Un coup de matraque l'assomme, mais tout le monde te verra.";
     if (you.canSteal || you.stealing) return oeuvreProche(m) === m.star ? "L'œuvre vedette, double points ! Garde le doigt appuyé." : "Garde le doigt appuyé pour voler l'œuvre.";
     if (you.spotted) return "Ils te voient ! Cours !";
@@ -382,6 +386,7 @@ function tipFor(m, you) {
   if (you.knocked) return `BONK ! Le voleur t'a assommé. Tu te réveilles dans ${you.stunned} s.`;
   if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
   if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
+  if (m.thief) return "Le voilà ! Garde-le dans ta lumière, ou touche-le.";
   if (you.canSearch) return "Une armoire ! Fouille-la.";
   if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
   return "Dessine ton chemin avec le doigt. Parlez-vous !";
@@ -461,8 +466,19 @@ function focusNow() {
 }
 
 const steal = $("stealBtn");
-steal.addEventListener("pointerdown", (e) => { e.preventDefault(); conn.send({ t: "stealStart" }); });
-for (const ev of ["pointerup", "pointerleave", "pointercancel"]) steal.addEventListener(ev, () => conn && conn.send({ t: "stealStop" }));
+const LACHER = 800; // ms : un doigt qui se relève un instant n'interrompt pas le vol
+let stealRelease;
+steal.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  clearTimeout(stealRelease);
+  // Le doigt peut glisser hors du bouton : tant qu'il touche l'écran, on continue.
+  try { steal.setPointerCapture(e.pointerId); } catch {}
+  conn.send({ t: "stealStart" });
+});
+for (const ev of ["pointerup", "pointercancel"]) steal.addEventListener(ev, () => {
+  clearTimeout(stealRelease);
+  stealRelease = setTimeout(() => conn.send({ t: "stealStop" }), LACHER);
+});
 steal.addEventListener("contextmenu", (e) => e.preventDefault());
 $("flashBtn").onclick = () => conn.send({ t: "flash" });
 

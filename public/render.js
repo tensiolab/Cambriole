@@ -746,6 +746,22 @@ export function createRenderer(canvas) {
       return bas - taille;
     };
 
+    /** Minuteur au-dessus d'une tête : un cadran qui se remplit. */
+    const minuteur = (x, haut, part, couleur, signe = "") => {
+      const k = Math.max(taille / 2.6, (20 * dpr) / s), r = 0.5 * k, y = Math.max(r * 1.2, haut - 0.35 * k);
+      const disque = (rayon, col, de = 0, a = Math.PI * 2) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, rayon, de, a);
+        ctx.fill();
+      };
+      disque(r * 1.2, ENCRE);
+      disque(r, "#fffaf0");
+      disque(r, couleur, -Math.PI / 2, -Math.PI / 2 + Math.min(1, part) * Math.PI * 2);
+      if (signe) contourTexte(signe, x, y + 0.27 * k, 0.75 * k, "#ffe14d");
+    };
+
     /** Garde assis par terre, étoiles autour de la tête. */
     const assomme = (p, couleur) => {
       const h = taille * 0.66, bas = p.y + 0.5, img = garde(couleur, "-assomme");
@@ -773,15 +789,7 @@ export function createRenderer(canvas) {
         if (ctx !== ecran) return;
         const k = taille / 2.6;
         if (g.stunned && !g.knocked) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
-        if (g.searching) alertes.push(() => {
-          for (const [l, col] of [[0.3, ENCRE], [0.17, "#ffe14d"]]) {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = l * k;
-            ctx.beginPath();
-            ctx.arc(p.x, haut + 0.2 * k, 0.45 * k, -Math.PI / 2, -Math.PI / 2 + g.searching.progress * Math.PI * 2);
-            ctx.stroke();
-          }
-        });
+        if (g.searching) alertes.push(() => minuteur(p.x, haut, g.searching.progress, "#f0a92e"));
       } });
       // Le maître-chien ne se promène jamais seul
       if (g.power === "dog" && prete(image("chien"))) {
@@ -803,7 +811,12 @@ export function createRenderer(canvas) {
         }
         const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
         ctx.restore();
-        if (!opts.thiefIsYou && ctx === ecran) alertes.push(() => {
+        if (ctx !== ecran) return;
+        const { lit, steal } = state.thief, ecart = lit && steal ? 0.65 * Math.max(taille / 2.6, (20 * dpr) / s) : 0;
+        if (steal) alertes.push(() => minuteur(p.x + ecart, haut, steal, "#4fc45e"));
+        // Dans la lumière d'un garde : quand le cadran rouge est plein, il est pris
+        if (lit) alertes.push(() => minuteur(p.x - ecart, haut, lit, "#ff3b2e", "!"));
+        else if (!opts.thiefIsYou) alertes.push(() => {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
           contourTexte("!", p.x, haut - 0.2 * k, 0.65 * k, "#ff5a4a");

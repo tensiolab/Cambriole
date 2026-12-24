@@ -31,13 +31,13 @@ Si rien ne se publie, vérifie dans **Settings → Builds** du Worker que ce dé
 De 2 à 8 joueurs : un voleur, les autres sont gardes. Chacun **dessine son chemin avec le doigt**.
 
 - **But du voleur** : voler 3 des 5 œuvres (2 à partir de 7 joueurs), puis fuir par une sortie verte.
-- **But des gardes** : toucher le voleur, ou tenir 4 minutes jusqu'à l'aube.
+- **But des gardes** : toucher le voleur, le garder 2 s dans la lumière, ou tenir 4 minutes jusqu'à l'aube.
 
 Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit. Il dispose de :
 
 | Bouton | Effet |
 | --- | --- |
-| Voler | Rester appuyé 3 s près d'une œuvre |
+| Voler | Rester appuyé 3 s près d'une œuvre. Le doigt peut glisser, ou se relever moins d'une seconde |
 | Courir | Presque deux fois plus vite, mais fait des ondes de bruit à la télé |
 | Pièce (2) | Fait le même bruit qu'une course, à l'endroit choisi |
 | Se cacher | Dans un placard, 15 s au plus : seul un garde qui fouille peut le trouver |
@@ -45,6 +45,8 @@ Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit
 | Fumigène 💨 | Automatique : évite une capture. Il en a davantage quand il y a plus de gardes |
 
 Sur les téléphones, les actions sont des icônes : grises quand elles sont impossibles, dorées quand elles sont disponibles, vertes et battantes quand elles sont possibles à cet endroit, bleues quand elles sont en cours.
+
+Dans le halo ou la lampe d'un garde, un **cadran rouge** se remplit au-dessus du voleur. Plein, il vaut une capture ; hors de la lumière, il se vide aussi vite.
 
 Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
 
@@ -60,7 +62,7 @@ Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les 
 
 Avant chaque manche, l'hôte (★) choisit le lieu sur son téléphone, ou laisse le hasard décider :
 
-- **Musée des Beaux-Arts** et **Manoir Delacroix** ;
+- **Musée des Beaux-Arts** ;
 - **Château de Rochenoire** : derrière deux tapisseries rouges, des passages secrets que seul le voleur peut prendre. Un garde posté juste devant peut l'y attraper.
 
 Il peut aussi lancer une **manche d'essai** de 30 secondes : boutons légendés, voleur visible, recharges rapides, et rien ne compte.

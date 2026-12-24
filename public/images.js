@@ -73,7 +73,7 @@ export const ACTIONS = {
     ["voler", "Voler", "garder le doigt appuyé"],
   ],
   guard: [
-    ["lampe", "Lampe", "éclaire loin devant"],
+    ["lampe", "Lampe", "2 s dans la lumière : pris !"],
     ["fouiller", "Fouiller", "une armoire proche"],
     ["dog", "Flair", "montre les traces"],
     ["camera", "Vidéo", "allume une caméra"],
