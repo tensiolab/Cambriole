@@ -156,6 +156,8 @@ export interface RoundResult {
   total: number;
   /** L'œuvre vedette a été volée. */
   star: boolean;
+  /** Le butin du coffre-fort a été volé : il suffisait à lui seul. */
+  jackpot: boolean;
   mapId: string;
   trail: [number, number][];
   /** Pièces lancées, avec l'indice du point de `trail` correspondant. */
@@ -696,7 +698,7 @@ export class Game {
           this.shoot("steal", art.x + 0.5, art.y + 0.5);
           this.record(thief.pid).stolen++;
           this.cancelSteal(thief);
-          if (this.arts.filter((x) => x.stolen).length >= this.artsNeeded()) {
+          if (this.jackpot() || this.arts.filter((x) => x.stolen).length >= this.artsNeeded()) {
             this.alarm = true;
             this.shoot("alarm", thief.x, thief.y);
             const exits = [...this.map.exits];
@@ -825,6 +827,11 @@ export class Game {
     return Math.min(this.needed, this.arts.length);
   }
 
+  /** Le gros coup : ce que garde le coffre-fort remplit à lui seul l'objectif du voleur. */
+  private jackpot() {
+    return !!this.map?.vault && !!this.arts[this.star]?.stolen;
+  }
+
   private makeNoise(x: number, y: number) {
     const ang = this.rng() * Math.PI * 2;
     const r = Math.sqrt(this.rng()) * CONFIG.noiseBlur;
@@ -923,6 +930,7 @@ export class Game {
       stolen: this.arts.filter((a) => a.stolen).length,
       total: this.artsNeeded(),
       star: !!this.arts[this.star]?.stolen,
+      jackpot: this.jackpot(),
       mapId: this.map?.id ?? "",
       trail: this.trail,
       coins: this.thrown,

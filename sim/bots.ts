@@ -205,17 +205,18 @@ export class ThiefBot implements Bot {
       goals = p.openExits.map((e) => ({ p: mid(e), c: f.d[A.i(mid(e))] + (awake.some((g) => dist(g, mid(e)) < 3) ? 40 : 0) }));
       this.setRun(true, send);
     } else {
+      const todo = p.artsNeeded - p.arts.filter((a) => a.stolen).length;
       goals = p.arts.filter((a) => !a.stolen).map((a) => ({
         p: mid(a),
-        // L'œuvre vedette vaut un détour
-        c: (a === p.arts[p.star] ? -8 : 0) + f.d[A.i(mid(a))] + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, mid(a))) * 3, 0) - (this.goal && dist(this.goal, mid(a)) < 1 ? 5 : 0),
+        // L'œuvre vedette vaut un détour ; le diamant du coffre, bien plus : il épargne les vols suivants
+        c: (a === p.arts[p.star] ? (A.m.vault ? -8 * todo : -8) : 0) + f.d[A.i(mid(a))] + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, mid(a))) * 3, 0) - (this.goal && dist(this.goal, mid(a)) < 1 ? 5 : 0),
       }));
       // Un butin enfermé : il faut d'abord ouvrir la porte, et le détour coûte du temps
       const v = A.m.vault, shut = v && p.vault && p.vault.opened < p.vault.locks;
       goals = goals.filter((g) => Number.isFinite(g.c));
       if (v && shut && this.wantsVault(p)) {
         const door = { x: v.x + 0.5, y: v.y + v.h + 0.5 };
-        goals.push({ p: door, c: f.d[A.i(door)] + 6 * (p.vault!.locks - p.vault!.opened) - 14 + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, door)) * 3, 0) - (this.goal && dist(this.goal, door) < 1 ? 5 : 0) });
+        goals.push({ p: door, c: f.d[A.i(door)] + 6 * (p.vault!.locks - p.vault!.opened) - 8 * todo + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, door)) * 3, 0) - (this.goal && dist(this.goal, door) < 1 ? 5 : 0) });
       }
       // Il ne court, donc ne fait de bruit, que pressé par le temps ou très loin de tous.
       const left = p.arts.filter((a) => a.stolen).length;

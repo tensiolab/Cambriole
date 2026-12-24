@@ -19,6 +19,8 @@ export interface Percept {
   openExits: Pt[];
   arts: { x: number; y: number; stolen: boolean }[];
   star: number;
+  /** Affiché à la télé : œuvres à voler. */
+  artsNeeded: number;
   /** Voyants de la porte du coffre-fort. */
   vault: { opened: number; locks: number } | null;
   noises: { x: number; y: number; age: number }[];
@@ -57,6 +59,7 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     openExits: m.openExits,
     arts: m.arts,
     star: m.star,
+    artsNeeded: m.artsNeeded,
     vault: m.vault,
     noises: m.noises,
     footprints: m.footprints,

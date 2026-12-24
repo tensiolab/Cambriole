@@ -503,6 +503,23 @@ test("le coffre-fort s'ouvre verrou par verrou, garde les verrous ouverts, et en
   assert.ok(!g.viewFor("thief-1").you!.canCrack);
   assert.ok(findPath(g.map!, { x: v.x, y: v.y + v.h }, star));
   assert.equal(g.film!.events.filter((e) => e.k === "vault").length, CONFIG.vaultLocks);
+  // Le diamant suffit à lui seul : l'alarme sonne, il ne reste qu'à fuir
+  Object.assign(thief, { x: star.x + 0.5, y: star.y + 0.5, path: [] });
+  g.command("thief-1", { t: "stealStart" });
+  run(g, CONFIG.stealSeconds + 0.2);
+  assert.equal(g.arts.filter((a) => a.stolen).length, 1);
+  assert.ok(g.alarm && g.openExits.length > 0);
+  assert.equal(g.phase, "playing"); // il doit encore s'échapper
+  const exit = g.openExits[0];
+  const clear = Object.assign(thief, { x: exit.x + 0.5, y: exit.y + 0.5, path: [] });
+  away();
+  run(g, 0.3);
+  assert.equal(clear.role, "thief");
+  assert.equal(g.lastResult!.winner, "thief");
+  assert.equal(g.lastResult!.jackpot, true);
+  assert.equal(g.phase, "lobby");
+  g.setMap(g.hostId!, "banque");
+  g.start(g.hostId!);
   // La manche suivante, la porte est refermée
   g.timeLeft = 0.05;
   run(g, 1);

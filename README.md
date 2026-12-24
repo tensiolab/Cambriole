@@ -64,7 +64,7 @@ Avant chaque manche, l'hôte (★) choisit le lieu sur son téléphone, ou laiss
 
 - **Musée des Beaux-Arts** ;
 - **Château de Rochenoire** : derrière deux tapisseries rouges, des passages secrets que seul le voleur peut prendre. Un garde posté juste devant peut l'y attraper ;
-- **Banque Beaumarchais** : le diamant, toujours en vedette, est dans la salle des coffres. Sa porte a trois verrous, 2 s chacun. Chaque verrou claque à la télé quand il cède, et reste ouvert même si le voleur s'enfuit.
+- **Banque Beaumarchais** : le diamant, toujours en vedette, est dans la salle des coffres. Sa porte a trois verrous, 2 s chacun. Chaque verrou claque à la télé quand il cède, et reste ouvert même si le voleur s'enfuit. Le diamant suffit à lui seul : dès qu'il est volé, l'alarme sonne et il ne reste qu'à fuir.
 
 Il peut aussi lancer une **manche d'essai** de 30 secondes : boutons légendés, voleur visible, recharges rapides, et rien ne compte.
 
