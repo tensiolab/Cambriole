@@ -188,10 +188,10 @@ test("la pièce fait le même bruit qu'une course, là où elle tombe", () => {
 
 test("dans un placard, le voleur est invisible jusqu'à ce qu'un garde fouille", () => {
   const g = setup();
-  put(g, "thief-1", 1.5, 16.5);
+  put(g, "thief-1", 1.5, 14.5);
   put(g, "guard-1", 2.5, 15.5, -1, 0);
   g.command("thief-1", { t: "hide" });
-  put(g, "guard-1", 1.6, 16.6, 0, 1);
+  put(g, "guard-1", 1.6, 14.4, 0, -1);
   run(g, 1);
   assert.equal(g.phase, "playing");
   assert.equal(g.publicState().thief, null);
@@ -202,7 +202,7 @@ test("dans un placard, le voleur est invisible jusqu'à ce qu'un garde fouille",
 
 test("on ne reste pas caché indéfiniment", () => {
   const g = setup();
-  put(g, "thief-1", 1.5, 16.5);
+  put(g, "thief-1", 1.5, 14.5);
   g.command("thief-1", { t: "hide" });
   assert.equal(g.viewFor("thief-1").you?.hidden, true);
   run(g, CONFIG.hideMax + 0.3);

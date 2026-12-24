@@ -224,7 +224,7 @@ function peindre(map, s, trait, nuit, vitres) {
   cases((x, y) => {
     if (!face(x, y)) return;
     const h = y + 1 - FACE;
-    const vitre = vitres.some((f) => f.y === y + 1 && x >= f.x && x < f.x + 2);
+    const vitre = vitres.some((f) => f.cote === "haut" && f.y === y + 1 && x >= f.x && x < f.x + 2);
     if ((x * 7 + y * 5) % 8 === 0 && !vitre) {
       const i = image(`oeuvre-${1 + (((x >> 2) * 5 + y * 3) % NB_TABLEAUX)}`);
       if (prete(i)) {
@@ -287,44 +287,50 @@ const CARREAUX = [0, 0.45, 0.98, 1.43].map((x) => [x, 0.41]); // [décalage, lar
 const PENTE = 0.5; // la lune entre de biais, vers la droite
 
 /**
- * Fenêtres de la carte : { x, y, h }, avec y la première rangée de sol sous la fenêtre et h la longueur de sa tache de lune.
+ * Fenêtres de la carte : { x, y, h, cote }, avec (x, y) la première case de sol éclairée et h la longueur de la tache de lune.
+ * Seuls les murs extérieurs en ont : celui du haut (cote "haut") et celui de gauche ("gauche"), car la lune vient de là.
  * Une fenêtre n'existe que si sa lune tombe en entier sur le sol de la même salle, donc jamais l'une sans l'autre.
  */
 function fenetres(map) {
   const { id } = reperer(map);
-  const premiere = new Map(); // première rangée de chaque salle
-  id.forEach((l, y) => l.forEach((n) => n >= 0 && !premiere.has(n) && premiere.set(n, y)));
-  const libre = (x, y, n) => {
-    // Pas de fenêtre cachée derrière une œuvre
-    for (let Y = y; Y < y + 2; Y++) for (let X = x - 1; X < x + 3; X++) if (map.rows[Y]?.[X] === "A") return 0;
-    for (const h of [4.4, 3.4, 2.4]) {
+  const occupe = [...(map.closets ?? []), ...(map.cameras ?? [])];
+  /** Longueur de la tache qui tient dans la salle, ou 0. (u, v) : le long du mur, puis en s'en éloignant. */
+  const libre = (u, n, cote) => {
+    const salle = (U, V) => (cote === "haut" ? id[V]?.[U] : id[U]?.[V]);
+    const oeuvre = (U, V) => (cote === "haut" ? map.rows[V]?.[U] : map.rows[U]?.[V]) === "A";
+    // Pas de fenêtre cachée derrière une œuvre, une armoire ou une caméra
+    for (let V = 1; V < 3; V++) for (let U = u - 1; U < u + 3; U++) if (oeuvre(U, V)) return 0;
+    if (occupe.some((o) => (cote === "haut" ? o.y === 1 && o.x >= u && o.x < u + 2 : o.x === 1 && o.y >= u && o.y < u + 3))) return 0;
+    for (const h of [4.4, 3.4, 2.4, 2]) {
       let ok = true;
-      for (let Y = y; Y < y + h; Y++) {
-        const bas = Math.min(h, Y + 1 - y);
-        for (let X = x; X < x + 0.08 + FENETRE + bas * PENTE; X++) ok &&= id[Y]?.[X] === n;
-      }
+      for (let V = 1; V < 1 + h; V++) for (let U = u; U < u + 0.08 + FENETRE + Math.min(h, V) * PENTE; U++) ok &&= salle(U, V) === n;
       if (ok) return h;
     }
     return 0;
   };
   const liste = [];
-  for (const [n, y] of premiere) {
-    if (y === 0) continue;
-    for (let x = 0; x < map.w; x++) {
-      const pan = (X) => id[y][X] === n && estMur(map, X, y - 1);
-      if (!pan(x)) continue;
-      const x0 = x;
-      while (pan(x + 1)) x++;
-      const l = x - x0 + 1, combien = Math.max(1, Math.floor(l / 8));
+  for (const [cote, bout] of [["haut", map.w], ["gauche", map.h]]) {
+    const pan = (u) => {
+      const [x, y, X, Y] = cote === "haut" ? [u, 1, u, 0] : [1, u, 0, u];
+      return u < bout && map.rows[Y][X] === "#" && id[y][x] >= 0 ? id[y][x] : -1;
+    };
+    for (let u = 0; u < bout; u++) {
+      const n = pan(u);
+      if (n < 0) continue;
+      const u0 = u;
+      while (pan(u + 1) === n) u++;
+      const l = u - u0 + 1, combien = Math.max(1, Math.floor(l / 5));
       for (let k = 0; k < combien; k++) {
         // La place la plus proche du premier tiers de chaque travée, dans la travée
-        const a = x0 + Math.round((l * k) / combien), b = x0 + Math.round((l * (k + 1)) / combien) - 2;
+        const a = u0 + Math.round((l * k) / combien), b = u0 + Math.round((l * (k + 1)) / combien) - 2;
         const ideal = a + (b - a) * 0.3;
         const places = Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i)
-          .map((X) => ({ x: X, y, h: libre(X, y, n) }))
+          .map((U) => ({ u: U, h: libre(U, n, cote) }))
           .filter((f) => f.h)
-          .sort((f, g) => g.h - f.h || Math.abs(f.x - ideal) - Math.abs(g.x - ideal));
-        if (places[0]) liste.push(places[0]);
+          // Deux taches de lune ne se croisent pas
+          .filter((f) => cote === "haut" || !liste.some((o) => o.cote === "haut" && id[1][o.x] === n && o.x < f.h + 2))
+          .sort((f, g) => g.h - f.h || Math.abs(f.u - ideal) - Math.abs(g.u - ideal));
+        if (places[0]) liste.push({ cote, h: places[0].h, x: cote === "haut" ? places[0].u : 1, y: cote === "haut" ? 1 : places[0].u });
       }
     }
   }
@@ -333,12 +339,22 @@ function fenetres(map) {
 
 /** Fenêtres peintes par-dessus la boiserie, carreaux éclairés par la lune. */
 function peindreFenetres(g, liste, trait) {
-  for (const { x, y } of liste) {
+  for (const { x, y, cote } of liste) {
+    g.strokeStyle = ENCRE;
+    g.lineWidth = trait;
+    if (cote === "gauche") {
+      // Vue de profil, dans l'épaisseur du mur
+      const a = y + 0.08;
+      g.fillStyle = "#2a3550";
+      g.fillRect(x - 0.34, a, 0.3, FENETRE);
+      g.strokeRect(x - 0.34, a, 0.3, FENETRE);
+      g.fillStyle = "#c4d8ec";
+      for (const [dy, w] of CARREAUX) g.fillRect(x - 0.27, a + dy + 0.03, 0.16, w - 0.04);
+      continue;
+    }
     const a = x + 0.08, haut = y - FACE + 0.03, h = FACE - 0.13;
     g.fillStyle = "#2a3550";
     g.fillRect(a, haut, FENETRE, h);
-    g.strokeStyle = ENCRE;
-    g.lineWidth = trait;
     g.strokeRect(a, haut, FENETRE, h);
     for (const [dx, w] of CARREAUX)
       for (let j = 0; j < 3; j++) {
@@ -351,14 +367,19 @@ function peindreFenetres(g, liste, trait) {
 /** Taches de lune : chaque carreau, projeté au sol depuis le pied de sa fenêtre. */
 function lune(liste) {
   const t = new Path2D();
-  for (const { x, y, h } of liste)
-    for (const [dx, w] of CARREAUX)
+  for (const { x, y, h, cote } of liste) {
+    // (u, v) : le long du mur, puis en s'en éloignant
+    const point = (u, v) => (cote === "haut" ? [x + u, y + v] : [x + v, y + u]);
+    for (const [du, w] of CARREAUX)
       for (let j = 0; j < 3; j++) {
-        const a = x + 0.08 + dx, d = (j * h) / 3, f = d + h / 3 - 0.09;
-        t.moveTo(a + d * PENTE, y + d); t.lineTo(a + w + d * PENTE, y + d);
-        t.lineTo(a + w + f * PENTE, y + f); t.lineTo(a + f * PENTE, y + f);
+        const a = 0.08 + du, d = (j * h) / 3, f = d + h / 3 - 0.09;
+        t.moveTo(...point(a + d * PENTE, d));
+        t.lineTo(...point(a + w + d * PENTE, d));
+        t.lineTo(...point(a + w + f * PENTE, f));
+        t.lineTo(...point(a + f * PENTE, f));
         t.closePath();
       }
+  }
   return t;
 }
 
@@ -624,8 +645,8 @@ export function createRenderer(canvas) {
     // Placards, caméras et grilles
     const accessoire = (nom, x, bas, h, tri) => scene.push({ y: tri, f: () => prete(image(nom)) && poser(nom, image(nom), x, bas, h, false, 0, 1) });
     const fermee = (d) => state?.locks.some((l) => l.x === d.x && l.y === d.y);
-    for (const c of map.closets ?? []) accessoire("objet-armoire", c.x + 0.5, c.y + 0.94, 1.75, c.y + 0.45);
-    for (const c of map.cameras ?? []) accessoire("objet-camera", c.x + 0.5, c.y + 0.6, Math.max(0.85, (14 * dpr) / s), c.y + 0.1);
+    for (const c of map.closets ?? []) accessoire("objet-armoire", c.x + 0.5, c.y + 0.6, 1.6, c.y + 0.3);
+    for (const c of map.cameras ?? []) accessoire("objet-camera", c.x + 0.5, c.y + 0.1, Math.max(0.8, (14 * dpr) / s), c.y);
     for (const d of map.doors ?? []) if (fermee(d)) accessoire("objet-grille", d.x + 0.5, d.y + 0.98, 1.5, d.y + 0.9);
 
     /** dessin(vue) : image de profil (vers la droite), de face ou de dos. */
@@ -823,7 +844,7 @@ export function createRenderer(canvas) {
     for (const c of state?.searched ?? []) contourTexte("VIDE !", c.x + 0.5, c.y - 0.5, 0.8, "#ffe14d");
     const victime = state?.guards.find((g) => g.id === state.you?.bonkTarget);
     if (victime) cible(victime.x, victime.y, now, trait);
-    if (opts.aim === "camera") for (const c of map.cameras) cible(c.x + 0.5, c.y + 0.3, now, trait);
+    if (opts.aim === "camera") for (const c of map.cameras) cible(c.x + 0.5, c.y - 0.2, now, trait);
     if (opts.aim === "locksmith") for (const d of map.doors) cible(d.x + 0.5, d.y + 0.5, now, trait);
     if (opts.aim === "coin" && state?.thief && config) {
       ctx.strokeStyle = "#ffe14d";
