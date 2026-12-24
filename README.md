@@ -52,9 +52,18 @@ Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
 - **Chien** : montre les traces du voleur autour du garde, vieilles d'au moins 2 s.
 - **Grille** : ferme un passage au voleur 9 s, les gardes passent quand même.
 
+L'**œuvre vedette**, sous une étoile tirée au sort, rapporte deux points au lieu d'un.
 À la dernière œuvre, **l'alarme sonne** : 45 s au plus, deux sorties tirées au sort s'ouvrent, et le bruit couvre les pas.
 Le **garde corrompu** (option de l'hôte, dès 5 joueurs) voit le voleur, gagne avec lui, et ne peut pas le capturer.
+À la fin de chaque manche, la télé montre la **reconstitution** : tout le casse en accéléré, ralenti aux moments forts, avec les gardes passés à deux pas du voleur sans le voir.
 Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les titres de la soirée.
+
+Avant chaque manche, l'hôte (★) choisit le lieu sur son téléphone, ou laisse le hasard décider :
+
+- **Musée des Beaux-Arts** et **Manoir Delacroix** ;
+- **Château de Rochenoire** : derrière deux tapisseries rouges, des passages secrets que seul le voleur peut prendre. Un garde posté juste devant peut l'y attraper.
+
+Il peut aussi lancer une **manche d'essai** de 30 secondes : boutons légendés, voleur visible, recharges rapides, et rien ne compte.
 
 ## Organisation du code
 
@@ -62,11 +71,13 @@ Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les 
 src/game/      logique pure (aucun réseau) — portable vers un autre serveur ou moteur
   engine.ts    règles, simulation, ce que chaque écran a le droit de voir
   maps.ts      cartes en ASCII (facile d'en ajouter)
+  film.ts      enregistrement de la manche, pour la reconstitution
   path.ts      A*, ligne de vue, tracé au doigt qui glisse le long des murs
   scores.ts    points, podium et titres
 src/room.ts    Durable Object = une salle : relie les WebSockets à la logique
 src/worker.ts  routes /api/new et /ws/:code, sert le dossier public/
 public/        tv.html (écran télé), index.html (manette), render.js (carte, lumières)
+  film.js      la reconstitution : accélérés, ralentis et commentaires, à partir du film
   images.js    chargement des images, uniforme des gardes repeint à la couleur du joueur
   images/      personnages (profil, face, dos), œuvres, objets, textures et fonds
   fonts/       Rakkas et Patrick Hand (licence SIL OFL)
@@ -100,7 +111,9 @@ Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clai
 
 Dans `src/game/maps.ts`, ajoute une entrée à `MAPS` : `#` mur, `.` sol, `A` œuvre,
 `E` sorties (sur un bord), `T` départs possibles du voleur, `G` départs des gardes,
-`D` passage à grille, `C` placard, `V` caméra (`C` et `V` toujours avec un mur juste au-dessus).
+`D` passage à grille, `C` placard, `V` caméra (`C` et `V` toujours avec un mur juste au-dessus),
+`P` passage secret (dans un mur horizontal). Il faut aussi sa vignette, `public/images/carte-<id>.webp`.
+Sans rien d'autre, elle prend l'habillage du musée ; `THEMES`, dans `public/render.js`, lui en donne un autre (sols, murs, portes, trésors).
 `npm test` vérifie que toutes les cases sont accessibles.
 
 ## Simulations

@@ -25,9 +25,6 @@ const NB_TABLEAUX = TOILES.length;
 const NUIT = "rgba(16,14,44,0.34)"; // pénombre posée sur les personnages et les œuvres
 const PARQUET = 4; // cases couvertes par la texture du parquet et par celle du marbre
 
-// Teinte posée sur les boiseries de chaque salle, à tour de rôle
-const SALLES = ["#ffffff", "#f3cfc4", "#dcecc8", "#f7dba6"];
-const PANNEAU = 432 / 232; // proportions de la texture de mur
 
 /** Talents des gardes. */
 export const POWERS = {
@@ -38,13 +35,31 @@ export const POWERS = {
 
 // ---------- Images ----------
 
-const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
+/** Habillage d'un lieu : ses sols, ses murs, ses portes et ses objets précieux. */
+const MUSEE = {
+  sol: "parquet", chaleur: "#f0c8a4", // teinte posée sur le sol des petites salles
+  hall: "marbre", // sol de la plus grande salle
+  mur: "mur", panneau: 432 / 232, // proportions de la texture de mur
+  salles: ["#ffffff", "#f3cfc4", "#dcecc8", "#f7dba6"], // teintes des murs, salle après salle
+  portes: ["porte-fermee", "porte-ouverte"], bois: ["#3f8a63", "#34705a", "#2f6a4c", "#28564a"], // clair et de nuit, puis leurs panneaux
+  objets: ["buste", "vase", "couronne", "chat", "oeuf", "horloge"],
+};
+const THEMES = {
+  chateau: {
+    sol: "tomettes", chaleur: "#ddc6b8", hall: "dalles", mur: "pierre", panneau: 850 / 232,
+    salles: ["#ffffff", "#f1e6d2", "#dfe6ee"],
+    portes: ["chateau-fermee", "chateau-ouverte"], bois: ["#7a5236", "#5c4238", "#5e3d28", "#46322d"],
+    objets: ["calice", "heaume", "epee", "coffre", "sceptre", "bouclier"],
+  },
+};
+const theme = (map) => THEMES[map?.id] ?? MUSEE;
+const LIEUX = [MUSEE, ...Object.values(THEMES)];
 /** Image de l'œuvre numéro i : un objet précieux ou un tableau, en alternance. */
-export const imageOeuvre = (i) => (i % 2 ? `objet-${OBJETS[(i >> 1) % OBJETS.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
+export const imageOeuvre = (i, map) => (i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
-const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["objet-armoire", "porte-fermee", "porte-ouverte", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
-for (const n of [...DECOR, ...ACCESSOIRES, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
+const DECOR = [...LIEUX.flatMap((l) => [l.sol, l.hall, l.mur]), ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
+const ACCESSOIRES = ["objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+for (const n of [...DECOR, ...ACCESSOIRES, ...LIEUX.flatMap((l) => l.objets.map((o) => `objet-${o}`)), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
 const reduites = new Map();
@@ -102,7 +117,9 @@ function assombrie(cle, src, ph, lisere) {
 
 // ---------- Décor ----------
 
-const estMur = (map, x, y) => x < 0 || y < 0 || x >= map.w || y >= map.h || map.rows[y][x] === "#";
+// Vu de la salle, un passage secret est un mur : on ne voit que sa tapisserie.
+const estMur = (map, x, y) =>
+  x < 0 || y < 0 || x >= map.w || y >= map.h || map.rows[y][x] === "#" || !!map.passages?.some((p) => p.x === x && p.y === y);
 
 /** Repère les salles : les portes (passages d'une case entre deux murs) les séparent. */
 function reperer(map) {
@@ -141,7 +158,8 @@ function peindre(map, s, trait, nuit, vitres) {
   g.imageSmoothingQuality = "high";
   g.lineCap = g.lineJoin = "round";
   const { id, hall } = reperer(map);
-  const salle = (x, y) => SALLES[Math.max(0, id[y]?.[x] ?? 0) % SALLES.length];
+  const lieu = theme(map);
+  const salle = (x, y) => lieu.salles[Math.max(0, id[y]?.[x] ?? 0) % lieu.salles.length];
   const mur = (x, y) => estMur(map, x, y);
   const face = (x, y) => mur(x, y) && y >= 0 && y + 1 < map.h && !mur(x, y + 1);
   const rect = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
@@ -154,27 +172,27 @@ function peindre(map, s, trait, nuit, vitres) {
   };
   const cases = (f) => { for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) f(x, y); };
 
-  // Parquet
+  // Sol
   g.save();
   g.beginPath();
   g.rect(0, 0, map.w, map.h);
   g.clip();
   rect(0, 0, map.w, map.h, "#c98a4b");
-  if (prete(image("parquet"))) {
-    const t = reduite("parquet", image("parquet"), Math.round(PARQUET * s), 0);
+  if (prete(image(lieu.sol))) {
+    const t = reduite(lieu.sol, image(lieu.sol), Math.round(PARQUET * s), 0);
     const m = t.marge;
     for (let y = 0; y < map.h; y += PARQUET)
       for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET, PARQUET);
   }
   g.restore();
-  // Bois plus roux, comme sous une lampe
+  // Teinte plus chaude, comme sous une lampe
   g.globalCompositeOperation = "multiply";
-  rect(0, 0, map.w, map.h, "#f0c8a4");
+  rect(0, 0, map.w, map.h, lieu.chaleur);
   g.globalCompositeOperation = "source-over";
 
-  // Marbre à damier dans la plus grande salle
-  if (prete(image("marbre"))) {
-    const t = reduite("marbre", image("marbre"), Math.round(PARQUET * s), 0), m = t.marge;
+  // Autre sol dans la plus grande salle
+  if (prete(image(lieu.hall))) {
+    const t = reduite(lieu.hall, image(lieu.hall), Math.round(PARQUET * s), 0), m = t.marge;
     g.save();
     g.beginPath();
     cases((x, y) => id[y][x] === hall && g.rect(x, y, 1, 1));
@@ -225,7 +243,7 @@ function peindre(map, s, trait, nuit, vitres) {
   cases((x, y) => mur(x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
 
   // Faces des murs : boiseries à moulures, d'un seul tenant sur chaque pan
-  const boiserie = image("mur");
+  const boiserie = image(lieu.mur);
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
       if (!face(x, y)) continue;
@@ -238,8 +256,8 @@ function peindre(map, s, trait, nuit, vitres) {
       g.clip();
       rect(x0, h, l, FACE, "#7d95a5");
       if (prete(boiserie)) {
-        const t = reduite("mur", boiserie, Math.round(FACE * s), 0), m = t.marge;
-        const n = Math.max(1, Math.round(l / (FACE * PANNEAU))), w = l / n;
+        const t = reduite(lieu.mur, boiserie, Math.round(FACE * s), 0), m = t.marge;
+        const n = Math.max(1, Math.round(l / (FACE * lieu.panneau))), w = l / n;
         for (let k = 0; k < n; k++) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x0 + k * w, h, w, FACE);
       }
       g.globalCompositeOperation = "multiply";
@@ -445,13 +463,14 @@ export function createRenderer(canvas) {
     canvas.height = Math.round(r.height * dpr);
   }
 
+  let net = false; // au replay, les positions sont déjà fluides
   function smooth(id, x, y, dt) {
     let p = shown.get(id);
     if (!p || Math.hypot(p.x - x, p.y - y) > 3) {
       p = { x, y, marche: 0 };
       shown.set(id, p);
     }
-    const k = Math.min(1, dt * 12);
+    const k = net ? 1 : Math.min(1, dt * 12);
     const dx = (x - p.x) * k, dy = (y - p.y) * k;
     p.x += dx;
     p.y += dy;
@@ -537,7 +556,7 @@ export function createRenderer(canvas) {
   const wholeTile = (map) => Math.min(canvas.clientWidth / map.w, canvas.clientHeight / map.h);
 
   /**
-   * opts: { map, state, config, youId, thiefIsYou, showNames, trail, trailProgress, coins,
+   * opts: { map, state, config, youId, thiefIsYou, showNames, replay: { trail, thief, coins } (voir film.js),
    *         focus: {x, y, size} (vue rapprochée), path (trait du joueur), aim: "coin" | "camera" | "locksmith" }
    */
   function draw(opts) {
@@ -575,8 +594,9 @@ export function createRenderer(canvas) {
     ctx.setTransform(s, 0, 0, s, ox, oy);
 
     // Au replay, on rallume tout le musée
-    const rejoue = opts.trail && opts.trail.length > 1;
+    const rejoue = opts.replay;
     let sombre = !rejoue; // on compose la pénombre, ou la pleine lumière
+    net = !!rejoue;
     const gardes = (state?.guards ?? []).map((g) => ({ g, p: smooth(g.id, g.x, g.y, dt) }));
     // Un garde étourdi ne voit rien : pas de lumière devant lui
     const lampes = !config || rejoue ? [] : gardes.flatMap(({ g, p }) => g.stunned ? [] : [
@@ -612,10 +632,11 @@ export function createRenderer(canvas) {
     // Aplats dessinés à la main : même pénombre que les images
     const aplat = (clair, nuit) => (sombre ? nuit : clair);
     const scene = [];
-    const noms = [], alertes = []; // par-dessus les lumières
+    const vedettes = [], noms = [], alertes = []; // par-dessus les lumières
 
     state?.arts.forEach((a, i) => {
       const h = Math.max(1.75, (26 * dpr) / s), cx = a.x + 0.5, bas = a.y + 0.55;
+      if (i === state.star && !a.stolen) vedettes.push([cx, bas - h - (i % 2 ? 0.5 : 0.1)]);
       const vole = (y, taille) => {
         ctx.save();
         ctx.translate(cx, y);
@@ -638,7 +659,7 @@ export function createRenderer(canvas) {
             ctx.fillRect(cx - (w * u) / 2, y, w * u, k * u);
             ctx.strokeRect(cx - (w * u) / 2, y, w * u, k * u);
           }
-          const nom = imageOeuvre(i);
+          const nom = imageOeuvre(i, map);
           if (a.stolen) vole(haut - 0.12 * u, h * 0.3);
           else if (prete(image(nom))) poser(nom, image(nom), cx, haut + 0.05 * u, 1.35 * u, false, 0, 1);
         } });
@@ -655,7 +676,7 @@ export function createRenderer(canvas) {
           ctx.moveTo(cx + h * 0.18, bas - 0.2); ctx.lineTo(cx + h * 0.32, bas + 0.42);
           ctx.stroke();
         }
-        const img = image(imageOeuvre(i));
+        const img = image(imageOeuvre(i, map));
         if (!a.stolen && prete(img)) return poser(img.src, img, cx, bas, h, false, 0, 1);
         if (prete(img)) {
           // Même cadre, toile découpée
@@ -668,6 +689,24 @@ export function createRenderer(canvas) {
         vole(bas - h * 0.42, h * 0.34);
       } });
     });
+
+    // Tapisserie des passages secrets : devant le voleur qui s'y glisse
+    for (const { x, y } of map.passages ?? []) scene.push({ y: y + 0.98, f() {
+      const haut = y + 1 - FACE;
+      ctx.strokeStyle = ENCRE;
+      ctx.lineWidth = trait;
+      for (const [X, Y, w, h, col] of [
+        [x + 0.08, y + 0.04, 0.84, 0.14, aplat("#a8322c", "#6d2a35")], // l'autre côté, vu de dessus
+        [x + 0.1, haut + 0.06, 0.8, FACE - 0.08, aplat("#e0b04a", "#98794a")],
+        [x + 0.17, haut + 0.1, 0.66, FACE - 0.2, aplat("#b5332c", "#752a35")],
+        [x + 0.02, haut, 0.96, 0.09, aplat("#8a5a34", "#5a4036")],
+      ]) {
+        ctx.fillStyle = col;
+        ctx.fillRect(X, Y, w, h);
+        ctx.strokeRect(X, Y, w, h);
+      }
+      if (prete(image("objet-bouclier"))) poser("objet-bouclier", image("objet-bouclier"), x + 0.5, y + 0.88, 0.5, false);
+    } });
 
     // Placards, caméras et grilles
     const accessoire = (nom, x, bas, h, tri) => scene.push({ y: tri, f: () => prete(image(nom)) && poser(nom, image(nom), x, bas, h, false, 0, 1) });
@@ -774,22 +813,36 @@ export function createRenderer(canvas) {
       shown.delete("thief");
     }
 
-    // Replay : le vrai chemin du voleur
+    // Reconstitution : le voleur, et le chemin qu'il a pris
     if (rejoue) {
-      const n = Math.max(2, Math.floor(opts.trail.length * (opts.trailProgress ?? 1)));
-      ctx.lineJoin = ctx.lineCap = "round";
-      ctx.setLineDash([0.3, 0.32]);
-      for (const [l, col] of [[0.26, ENCRE], [0.15, "#ff4a3a"]]) {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = l;
-        ctx.beginPath();
-        opts.trail.slice(0, n).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      for (const c of opts.coins ?? []) if (c.at < n && prete(image("objet-piece"))) scene.push({ y: c.y, f: () => poser("objet-piece", image("objet-piece"), c.x, c.y + 0.4, 0.9, false, 0, 1) });
-      const p = smooth("thief", ...opts.trail[n - 1], dt);
-      scene.push({ y: p.y, f: () => personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), null) });
+      const { trail, coins } = rejoue, hidden = rejoue.thief.hidden;
+      for (const c of coins) if (prete(image("objet-piece"))) scene.push({ y: c.y, f: () => poser("objet-piece", image("objet-piece"), c.x, c.y + 0.4, 0.9, false, 0, 1) });
+      const p = smooth("thief", rejoue.thief.x, rejoue.thief.y, dt);
+      scene.push({ y: -1, f() {
+        // Tout le chemin en discret, les derniers pas bien visibles
+        ctx.lineJoin = ctx.lineCap = "round";
+        ctx.setLineDash([0.3, 0.32]);
+        for (const [pas, alpha] of [[trail, 0.4], [trail.slice(-44), 1]])
+          for (const [l, col] of [[0.26, ENCRE], [0.15, "#ff4a3a"]]) {
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = col;
+            ctx.lineWidth = l;
+            ctx.beginPath();
+            pas.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+            ctx.stroke();
+          }
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
+      } });
+      scene.push({ y: p.y + (hidden ? 0.2 : 0), f() {
+        ctx.save();
+        if (hidden) {
+          ctx.globalAlpha = 0.6;
+          ctx.translate(0, -0.45);
+        }
+        personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), "#ff4a3a");
+        ctx.restore();
+      } });
     }
 
     scene.sort((a, b) => a.y - b.y);
@@ -810,6 +863,7 @@ export function createRenderer(canvas) {
     }
     // Au replay, on rallume tout le musée
     composer(ecran, !rejoue);
+    sombre = false; // ce qui suit passe par-dessus la pénombre
 
     if (!rejoue) {
       const allumer = (force) => {
@@ -912,6 +966,12 @@ export function createRenderer(canvas) {
     }
     alertes.forEach((f) => f());
 
+    // L'œuvre vedette : une grosse étoile qui flotte au-dessus d'elle
+    if (prete(image("objet-etoile"))) for (const [x, y] of vedettes) {
+      const h = Math.max(0.95, (17 * dpr) / s) * (1 + 0.08 * Math.sin(now / 260));
+      poser("objet-etoile", image("objet-etoile"), x, Math.max(h, y + 0.12 + 0.08 * Math.sin(now / 420)), h, false, 0.12 * Math.sin(now / 600), 1);
+    }
+
     // Coup de matraque
     for (const b of state?.bonks ?? []) {
       const k = Math.max(1, (24 * dpr) / s) * Math.min(1, 0.4 + b.age * 6), y = Math.max(1.1 * k, b.y - taille * 1.05);
@@ -988,7 +1048,7 @@ export function createRenderer(canvas) {
       // Même hauteur que la boiserie, sous le dessus du mur qui continue
       ctx.fillStyle = "#1b1c2a";
       ctx.fillRect(x, y, 1, 1);
-      const img = image(ouverte ? "porte-ouverte" : "porte-fermee");
+      const img = image(theme(map).portes[ouverte ? 1 : 0]);
       if (prete(img)) {
         const r = (sombre && !ouverte ? assombrie : reduite)(img.src, img, Math.round(FACE * layout.s), 0), m = r.marge;
         ctx.drawImage(r, m, m, r.width - 2 * m, r.height - 2 * m, x, y + 1 - FACE, 1, FACE);
@@ -1003,14 +1063,15 @@ export function createRenderer(canvas) {
         if (cote[0]) boite(x + V, y + u, h, w, f);
         else boite(x + u, y + V, w, h, f);
       };
-      const bois = nuit("#3f8a63", "#34705a"), pierre = nuit("#ddd2b8", "#8f8996"), or = nuit("#f2c14a", "#c39c50");
+      const [boisClair, boisNuit, panneauClair, panneauNuit] = theme(map).bois;
+      const bois = nuit(boisClair, boisNuit), pierre = nuit("#ddd2b8", "#8f8996"), or = nuit("#f2c14a", "#c39c50");
       bloc(0, 0, 1, 1, ouverte ? "#33508a" : nuit("#b9ab8c", "#6f6878")); // seuil
       for (const u of [0, 0.88]) bloc(u, 0, 0.12, 1, pierre); // montants
       if (ouverte) for (const u of [0.12, 0.72]) bloc(u, 0.34, 0.16, 0.62, bois); // battants rabattus vers dehors
       else {
         for (const u of [0.12, 0.5]) {
           bloc(u, 0.34, 0.38, 0.3, bois);
-          bloc(u + 0.07, 0.42, 0.24, 0.14, nuit("#2f6a4c", "#28564a"));
+          bloc(u + 0.07, 0.42, 0.24, 0.14, nuit(panneauClair, panneauNuit));
         }
         for (const u of [0.4, 0.52]) bloc(u, 0.22, 0.08, 0.12, or); // poignées
       }

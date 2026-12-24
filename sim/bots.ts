@@ -20,9 +20,11 @@ const mid = (t: Pt): Pt => ({ x: t.x + 0.5, y: t.y + 0.5 });
 class Atlas {
   n: number;
   open: boolean[];
-  constructor(public m: GameMapInfo) {
+  /** Les passages secrets n'existent que pour le voleur. */
+  constructor(public m: GameMapInfo, thief = false) {
     this.n = m.w * m.h;
     this.open = Array.from({ length: this.n }, (_, i) => m.rows[Math.floor(i / m.w)][i % m.w] !== "#");
+    if (!thief) for (const p of m.passages) this.open[p.y * m.w + p.x] = false;
   }
   i(p: Pt) { return Math.floor(p.y) * this.m.w + Math.floor(p.x); }
   pt(i: number): Pt { return { x: (i % this.m.w) + 0.5, y: Math.floor(i / this.m.w) + 0.5 }; }
@@ -88,7 +90,7 @@ export class ThiefBot implements Bot {
   private coinAt = -99;
   private seenAt = -99;
 
-  constructor(map: GameMapInfo, private rng: () => number, private h: Habits) { this.atlas = new Atlas(map); }
+  constructor(map: GameMapInfo, private rng: () => number, private h: Habits) { this.atlas = new Atlas(map, true); }
 
   think(p: Percept, send: Send) {
     if (p.now < this.next || !p.thief) return;
@@ -199,7 +201,8 @@ export class ThiefBot implements Bot {
     } else {
       goals = p.arts.filter((a) => !a.stolen).map((a) => ({
         p: mid(a),
-        c: f.d[A.i(mid(a))] + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, mid(a))) * 3, 0) - (this.goal && dist(this.goal, mid(a)) < 1 ? 5 : 0),
+        // L'œuvre vedette vaut un détour
+        c: (a === p.arts[p.star] ? -8 : 0) + f.d[A.i(mid(a))] + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, mid(a))) * 3, 0) - (this.goal && dist(this.goal, mid(a)) < 1 ? 5 : 0),
       }));
       // Il ne court, donc ne fait de bruit, que pressé par le temps ou très loin de tous.
       const left = p.arts.filter((a) => a.stolen).length;
@@ -299,7 +302,7 @@ export class GuardBot implements Bot {
         const j = i + dy * A.m.w + dx;
         if (j >= 0 && j < A.n) mass += this.belief[j];
       }
-      if (A.m.arts.some((a, n) => !p.arts[n].stolen && dist(mid(a), q) < 3)) mass *= 1.5;
+      if (A.m.arts.some((a, n) => !p.arts[n].stolen && dist(mid(a), q) < 3)) mass *= A.m.arts.some((a, n) => n === p.star && dist(mid(a), q) < 3) ? 2 : 1.5;
       const crowd = claims.filter((s) => dist(s, q) < 6).length + mates.filter((g) => dist(g, q) < 5).length * 0.5;
       const s = (mass / (6 + f.d[i])) / (1 + crowd);
       if (s > score) { score = s; best = i; }

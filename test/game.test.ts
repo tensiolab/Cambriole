@@ -100,6 +100,7 @@ test("le voleur gagne s'il vole assez d'œuvres et sort", () => {
     for (let i = 0; i < 300 && g.phase === "playing"; i++) { park(); g.tick(0.1); }
   };
   g.timeLeft = 1000;
+  g.star = 3;
   for (const i of [0, 3, 4]) {
     assert.equal(g.alarm, false);
     go(g.arts[i].x, g.arts[i].y);
@@ -112,7 +113,9 @@ test("le voleur gagne s'il vole assez d'œuvres et sort", () => {
   go(g.openExits[0].x, g.openExits[0].y);
   assert.equal(g.lastResult?.winner, "thief");
   assert.equal(g.lastResult?.reason, "escaped");
-  assert.equal(g.lastResult?.points["thief-1"], 6);
+  // 3 œuvres, 1 de plus pour la vedette, 3 pour l'évasion
+  assert.equal(g.lastResult?.star, true);
+  assert.equal(g.lastResult?.points["thief-1"], 7);
 });
 
 test("la lampe révèle le voleur au loin, mais pas à travers un mur", () => {
@@ -348,4 +351,69 @@ test("la matraque ne passe pas à travers un mur et ne sert ni caché ni avant l
         return;
       }
   assert.fail("aucun mur fin sur la carte");
+});
+
+test("l'hôte choisit la carte, ou laisse le hasard décider", () => {
+  const g = new Game(() => 0.01);
+  g.join("aaaaaa", "A");
+  g.join("bbbbbb", "B");
+  assert.equal(g.setMap("bbbbbb", "chateau"), false);
+  assert.ok(g.setMap("aaaaaa", "chateau"));
+  assert.equal(g.lobbyView("ABCD").mapChoice, "chateau");
+  g.start("aaaaaa");
+  assert.equal(g.map!.id, "chateau");
+  assert.equal(g.setMap("aaaaaa", "musee"), false); // pas pendant une manche
+  g.timeLeft = 0.05;
+  run(g, 1);
+  assert.ok(g.setMap(g.hostId!, "n'importe quoi"));
+  g.start(g.hostId!);
+  assert.equal(g.map!.id, MAPS[0].id);
+});
+
+test("un passage secret laisse passer le voleur, cache ce qu'il y a derrière et arrête les gardes", () => {
+  const g = setup(MAPS.findIndex((m) => m.id === "chateau"));
+  const [p] = g.map!.passages;
+  const thief = g.actors.get("thief-1")!, guard = g.actors.get("guard-1")!;
+  const above = { x: p.x + 0.5, y: p.y - 0.5 }, below = { x: p.x + 0.5, y: p.y + 1.5 };
+  Object.assign(thief, above);
+  Object.assign(guard, { x: below.x, y: below.y + 0.6, fx: 0, fy: -1, flashLeft: 9 });
+  g.tick(0.1);
+  assert.equal(g.publicState().thief, null); // la lampe ne traverse pas la tapisserie
+  guard.x = 20.5;
+  guard.y = 1.5;
+  g.command("thief-1", { t: "path", pts: [below.x, below.y] });
+  assert.ok(thief.path.length <= 3);
+  run(g, 2);
+  assert.ok(Math.hypot(thief.x - below.x, thief.y - below.y) < 0.6);
+  // Le garde, lui, fait le tour ; et chaque salle lui reste accessible.
+  Object.assign(guard, above);
+  g.command("guard-1", { t: "path", pts: [below.x, below.y] });
+  assert.ok(guard.path.length > 3);
+  const blocked = (x: number, y: number) => g.map!.passages.some((q) => q.x === x && q.y === y);
+  for (const t of [...g.map!.arts, ...g.map!.closets, ...g.map!.exits]) assert.ok(findPath(g.map!, g.map!.guardSpawns[0], t, blocked));
+  // On ne campe pas dans un passage : le garde y tend le bras.
+  Object.assign(guard, { ...above, path: [] });
+  Object.assign(thief, { x: p.x + 0.5, y: p.y + 0.5, path: [] });
+  g.tick(0.1);
+  assert.equal(g.lastResult?.reason, "caught");
+});
+
+test("la manche d'essai dure 30 s, montre le voleur, et ne laisse aucune trace", () => {
+  const g = party(["Léa", "Marc", "Zoé"]);
+  g.timeLeft = 0.05;
+  run(g, 1);
+  const before = JSON.stringify([g.round, [...g.records], g.lastResult, g.nextThief()?.id]);
+  assert.ok(g.start(g.hostId!, true));
+  assert.ok(g.publicState().practice);
+  assert.ok(g.publicState().thief);
+  const thief = [...g.actors.values()].find((a) => a.role === "thief")!, guard = [...g.actors.values()].find((a) => a.role === "guard")!;
+  Object.assign(guard, { x: thief.x, y: thief.y });
+  g.tick(0.1);
+  assert.equal(g.phase, "playing"); // attrapé, il continue
+  assert.ok(guard.stunned > 0);
+  run(g, CONFIG.practiceSeconds - 1);
+  assert.equal(g.phase, "playing");
+  run(g, 2);
+  assert.equal(g.phase, "lobby");
+  assert.equal(JSON.stringify([g.round, [...g.records], g.lastResult, g.nextThief()?.id]), before);
 });

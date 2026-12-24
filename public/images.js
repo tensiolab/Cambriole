@@ -63,6 +63,23 @@ export const hautParleurSVG = (allume) =>
 const img = (nom, classe = "") => `<img src="/images/${nom}.webp" alt="" class="${classe}">`;
 const svg = (dessin) =>
   `<svg viewBox="0 0 48 48" fill="none" stroke="#0d0d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${dessin}</svg>`;
+/** Boutons de chaque rôle, dans l'ordre : icône, nom, et à quoi ça sert (affiché à la télé pendant l'essai). */
+export const ACTIONS = {
+  thief: [
+    ["courir", "Courir", "vite, mais bruyant"],
+    ["piece", "Pièce", "un faux bruit ailleurs"],
+    ["cacher", "Se cacher", "dans une armoire"],
+    ["matraque", "Matraque", "assomme un garde"],
+    ["voler", "Voler", "garder le doigt appuyé"],
+  ],
+  guard: [
+    ["lampe", "Lampe", "éclaire loin devant"],
+    ["fouiller", "Fouiller", "une armoire proche"],
+    ["dog", "Flair", "montre les traces"],
+    ["camera", "Vidéo", "allume une caméra"],
+    ["locksmith", "Grille", "ferme un passage"],
+  ],
+};
 export const ICONES = {
   courir: svg('<path d="M1 14h11M-3 25h11M0 36h9" stroke-width="4"/>') + img("voleur", "penche"),
   piece: img("objet-piece"),
