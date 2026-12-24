@@ -24,6 +24,7 @@ npm run deploy
 
 Ou, mieux à long terme : dans le tableau de bord Cloudflare, **Workers & Pages → Créer → Importer un dépôt Git**,
 choisis ce dépôt. Chaque push sur `main` redéploie automatiquement.
+Si rien ne se publie, vérifie dans **Settings → Builds** du Worker que ce dépôt est toujours relié.
 
 ## Règles
 
