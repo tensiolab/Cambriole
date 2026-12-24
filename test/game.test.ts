@@ -167,6 +167,19 @@ test("rester 2 secondes dans la lumière d'un garde, c'est être arrêté", () =
   assert.equal(g.lastResult?.reason, "caught");
 });
 
+test("entrer dans la zone verte d'une sortie ouverte suffit pour s'enfuir", () => {
+  for (const [ouverte, distance, fin] of [[true, 1.4, "escaped"], [true, 1.8, undefined], [false, 1.4, undefined]] as const) {
+    const g = setup();
+    const e = g.map!.exits.find((q) => q.x === 0)!;
+    g.alarm = true;
+    g.openExits = ouverte ? [e] : [];
+    put(g, "guard-1", 30.5, 1.5);
+    put(g, "thief-1", e.x + 0.5 + distance, e.y + 0.5);
+    g.tick(0.1);
+    assert.equal(g.lastResult?.reason, fin);
+  }
+});
+
 test("appuyer de nouveau sur Voler ne remet pas le vol à zéro", () => {
   const g = setup();
   const t = g.actors.get("thief-1")!;

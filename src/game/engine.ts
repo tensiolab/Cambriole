@@ -37,6 +37,7 @@ export const CONFIG = {
   artsNeeded: 3, // œuvres à voler pour déclencher l'alarme (la carte en expose davantage)
   artsNeededCrowd: 2, // à partir de crowdPlayers joueurs
   crowdPlayers: 7,
+  exitRange: 1.6, // il suffit d'approcher d'une sortie ouverte : zone verte au sol
   openExits: 2, // sorties déverrouillées par l'alarme, tirées au sort
 
   // Pièce lancée : mêmes ondes qu'une course, pour que les gardes hésitent
@@ -802,11 +803,17 @@ export class Game {
     this.thiefVisibleFor = Math.max(seen ? CONFIG.revealLinger : 0, this.thiefVisibleFor - dt);
 
     // Évasion
-    if (this.alarm && this.openExits.some((e) => Math.floor(thief.x) === e.x && Math.floor(thief.y) === e.y)) {
+    if (this.alarm && this.openExits.some((e) => this.atExit(e, thief))) {
       return this.end("thief", "escaped");
     }
 
     if (this.timeLeft <= 0) return this.end("guards", "dawn");
+  }
+
+  private atExit(e: Tile, t: Actor) {
+    const x = e.x + 0.5;
+    const y = e.y + 0.5;
+    return Math.hypot(x - t.x, y - t.y) <= CONFIG.exitRange && lineOfSight(this.map!, t.x, t.y, x, y);
   }
 
   /** Équilibre : plus les gardes sont nombreux, plus ils marchent lentement. */
@@ -1074,6 +1081,7 @@ export class Game {
         noiseLife: CONFIG.noiseLife,
         cameraRange: CONFIG.cameraRange,
         coinRange: CONFIG.coinRange,
+        exitRange: CONFIG.exitRange,
       },
     };
   }
