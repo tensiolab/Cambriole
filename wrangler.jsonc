@@ -12,5 +12,11 @@
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
   // Les Durable Objects « SQLite » sont ceux disponibles sur le forfait gratuit.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // Aperçu de chaque branche par Cloudflare, avec ses propres salles, séparées de celles du jeu en ligne.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    }
+  }
 }
