@@ -13,14 +13,16 @@
   a { color: var(--or); }
 
   #join { background: linear-gradient(rgba(20,20,31,0) 38%, var(--nuit) 56%), url("/images/titre.webp") 57% 0 / auto 58% no-repeat; }
-  #join h1 { font-size: 4.4rem; text-align: center; }
+  #join h1 { text-align: center; line-height: 0; }
+  #join .logo { width: min(78%, 330px); }
   #join .ciel { flex: 1 1 160px; }
   #join p { margin: 6px 0 0; }
   #join button { margin-top: 6px; }
   #codeInput { text-transform: uppercase; letter-spacing: 0.3em; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 1.5rem; }
 
   #lobby { background: linear-gradient(rgba(13,13,20,0.7), var(--nuit) 70%), url("/images/salle.webp") 60% 0 / auto 100% no-repeat; }
-  #lobby h1 { font-size: 2.2rem; white-space: nowrap; }
+  #lobby h1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #lobby .logo { height: 68px; min-width: 0; }
   .titleRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   #lobbyCode { font: 700 1.2rem Arial, Helvetica, sans-serif; color: var(--encre); background: var(--creme); padding: 5px 10px; letter-spacing: 0.1em; vertical-align: middle; -webkit-text-stroke: 0; }
   #lobby .players { gap: 14px 10px; }
@@ -29,10 +31,13 @@
   #lobby .players span { max-width: 100%; font-size: 0.9rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
   #lobbyHint { margin: 0; }
   /* Choix du lieu : une vignette du plan par carte */
-  #lieux { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-  #lieux button { padding: 0 0 5px; font: 0.86rem/1.05 "Patrick Hand", "Comic Sans MS", sans-serif; background: var(--creme); overflow: hidden; display: flex; flex-direction: column; gap: 5px; align-items: center; justify-content: flex-start; box-shadow: 0 3px 0 var(--encre); }
+  #lieux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 10px; }
+  #lieux button { min-width: 0; padding: 0; font: 1rem/1.1 "Patrick Hand", "Comic Sans MS", sans-serif; background: var(--creme); overflow: hidden; display: flex; flex-direction: column; align-items: stretch; box-shadow: 0 3px 0 var(--encre); }
   #lieux button[aria-pressed="true"] { background: #63d471; box-shadow: 0 3px 0 var(--encre), 0 0 0 4px #63d471; }
-  #lieux .vignette { width: 100%; aspect-ratio: 33 / 19; background: #1b1c2a center / cover; border-bottom: 2px solid var(--encre); color: var(--or); font: 2.1rem/1.45 "Rakkas", Georgia, serif; text-align: center; }
+  #lieux .vignette { width: 100%; height: 66px; flex: none; background: #1b1c2a center / cover; border-bottom: 2px solid var(--encre); color: var(--or); font: 2.6rem/1 "Rakkas", Georgia, serif; display: grid; place-items: center; }
+  #lieux .titre { flex: 1; display: grid; place-items: center; padding: 6px 7px 5px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+  /* Dès cinq joueurs, deux rangées plus petites pour garder les lieux et les boutons à l'écran */
+  #lobby .players:has(li:nth-child(5)) .figurine { height: 62px; }
   #practiceBtn { background: var(--creme); font-size: 1.1rem; padding: 10px 12px 8px; }
   #lobbyResult .result { display: flex; align-items: center; gap: 14px; }
   #lobbyResult .figurine { height: 96px; }
@@ -98,7 +103,9 @@
     #ptimer { flex: 1; text-align: center; }
     #join { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 6px 20px; align-content: center; background: linear-gradient(90deg, rgba(20,20,31,0) 30%, var(--nuit) 50%), url("/images/titre.webp") 0 100% / auto 115% no-repeat; background-position-x: 0, -36vw; }
     #join .ciel { display: none; }
-    #join h1 { position: fixed; left: 3vw; bottom: 3vh; font-size: 3.4rem; }
+    #join h1 { position: fixed; left: 3vw; bottom: 3vh; }
+    #join .logo { width: 40vw; }
+    #lieux { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     #join p { font-size: 0.95rem; }
     #join > :not(h1) { grid-column: 2; }
   }
@@ -109,7 +116,7 @@
 <body>
   <!-- Rejoindre -->
   <section id="join" class="screen">
-    <h1><span class="brand">Cambriole</span></h1>
+    <h1><img class="logo" src="/images/logo.svg" alt="Cambriole"></h1>
     <div class="ciel"></div>
     <label for="codeInput">Code de la salle (affiché à la télé)</label>
     <input id="codeInput" maxlength="4" autocomplete="off" inputmode="text">
@@ -122,7 +129,7 @@
   <!-- Lobby -->
   <section id="lobby" class="screen hidden">
     <div class="titleRow">
-      <h1><span class="brand">Cambriole</span> <span id="lobbyCode"></span></h1>
+      <h1><img class="logo" src="/images/logo.svg" alt="Cambriole"> <span id="lobbyCode"></span></h1>
       <button class="soundBtn" aria-label="Son du téléphone"></button>
     </div>
     <div id="lobbyResult"></div>
@@ -238,7 +245,10 @@ function onLobby(m) {
     v.className = "vignette";
     if (id) v.style.backgroundImage = `url("/images/carte-${id}.webp")`;
     else v.textContent = "?";
-    b.append(v, name);
+    const titre = document.createElement("span");
+    titre.className = "titre";
+    titre.textContent = name;
+    b.append(v, titre);
     b.setAttribute("aria-pressed", m.mapChoice === id);
     b.onclick = () => conn.send({ t: "map", id });
     return b;

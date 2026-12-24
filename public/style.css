@@ -21,12 +21,6 @@ html, body {
 .hidden { display: none !important; }
 h1 { margin: 0; font-weight: 400; }
 
-/* Titre d'album */
-.brand {
-  font-family: "Rakkas", Georgia, serif; color: var(--orange); letter-spacing: 0.02em; line-height: 0.9;
-  -webkit-text-stroke: 0.14em var(--encre); paint-order: stroke fill;
-}
-
 button {
   font-family: "Rakkas", Georgia, serif; font-size: 1.4rem; line-height: 1.1; color: var(--encre);
   border: 3px solid var(--encre); border-radius: 10px; padding: 14px 18px 12px;
