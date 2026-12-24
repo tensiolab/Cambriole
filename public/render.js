@@ -746,6 +746,22 @@ export function createRenderer(canvas) {
       return bas - taille;
     };
 
+    /** Minuteur au-dessus d'une tête : un cadran qui se remplit. */
+    const minuteur = (x, haut, part, couleur, signe = "") => {
+      const k = Math.max(taille / 2.6, (20 * dpr) / s), r = 0.5 * k, y = Math.max(r * 1.2, haut - 0.35 * k);
+      const disque = (rayon, col, de = 0, a = Math.PI * 2) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, rayon, de, a);
+        ctx.fill();
+      };
+      disque(r * 1.2, ENCRE);
+      disque(r, "#fffaf0");
+      disque(r, couleur, -Math.PI / 2, -Math.PI / 2 + Math.min(1, part) * Math.PI * 2);
+      if (signe) contourTexte(signe, x, y + 0.27 * k, 0.75 * k, "#ffe14d");
+    };
+
     /** Garde assis par terre, étoiles autour de la tête. */
     const assomme = (p, couleur) => {
       const h = taille * 0.66, bas = p.y + 0.5, img = garde(couleur, "-assomme");
@@ -773,15 +789,7 @@ export function createRenderer(canvas) {
         if (ctx !== ecran) return;
         const k = taille / 2.6;
         if (g.stunned && !g.knocked) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
-        if (g.searching) alertes.push(() => {
-          for (const [l, col] of [[0.3, ENCRE], [0.17, "#ffe14d"]]) {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = l * k;
-            ctx.beginPath();
-            ctx.arc(p.x, haut + 0.2 * k, 0.45 * k, -Math.PI / 2, -Math.PI / 2 + g.searching.progress * Math.PI * 2);
-            ctx.stroke();
-          }
-        });
+        if (g.searching) alertes.push(() => minuteur(p.x, haut, g.searching.progress, "#f0a92e"));
       } });
       // Le maître-chien ne se promène jamais seul
       if (g.power === "dog" && prete(image("chien"))) {
@@ -803,7 +811,12 @@ export function createRenderer(canvas) {
         }
         const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
         ctx.restore();
-        if (!opts.thiefIsYou && ctx === ecran) alertes.push(() => {
+        if (ctx !== ecran) return;
+        const { lit, steal } = state.thief, ecart = lit && steal ? 0.65 * Math.max(taille / 2.6, (20 * dpr) / s) : 0;
+        if (steal) alertes.push(() => minuteur(p.x + ecart, haut, steal, "#4fc45e"));
+        // Dans la lumière d'un garde : quand le cadran rouge est plein, il est pris
+        if (lit) alertes.push(() => minuteur(p.x - ecart, haut, lit, "#ff3b2e", "!"));
+        else if (!opts.thiefIsYou) alertes.push(() => {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
           contourTexte("!", p.x, haut - 0.2 * k, 0.65 * k, "#ff5a4a");
@@ -851,7 +864,7 @@ export function createRenderer(canvas) {
       sombre = nuit;
       ctx.setTransform(s, 0, 0, s, ox, oy);
       fond(nuit ? decor.nuit : decor.jour);
-      sorties(map, state?.openExits ?? [], trait, now, dpr, nuit);
+      sorties(map, state?.openExits ?? [], config?.exitRange ?? 1.6, trait, now, dpr, nuit);
       scene.forEach((e) => e.f());
     };
     if (!rejoue) {
@@ -1017,16 +1030,16 @@ export function createRenderer(canvas) {
     }
   }
 
-  function sorties(map, ouvertes, trait, now, dpr, sombre) {
+  function sorties(map, ouvertes, zone, trait, now, dpr, sombre) {
     const ouverte = (x, y) => ouvertes.some((e) => e.x === x && e.y === y);
-    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), trait, now, dpr, sombre)));
+    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), zone, trait, now, dpr, sombre)));
   }
 
   /**
    * Porte encastrée dans son mur et vue du même angle que lui : de face dans la boiserie du mur du haut,
    * par le dessus dans les autres, dont on ne voit que l'épaisseur.
    */
-  function porteSortie(map, x, y, ouverte, trait, now, dpr, sombre) {
+  function porteSortie(map, x, y, ouverte, zone, trait, now, dpr, sombre) {
     const cote = x === map.w - 1 ? [1, 0] : x === 0 ? [-1, 0] : y === 0 ? [0, -1] : [0, 1];
     const nuit = (clair, fonce) => (sombre ? fonce : clair);
     const boite = (X, Y, w, h, f) => {
@@ -1036,13 +1049,19 @@ export function createRenderer(canvas) {
     };
     ctx.strokeStyle = ENCRE;
     ctx.lineWidth = trait;
-    // Lueur verte au sol, côté salle, quand la sortie est ouverte
+    // Zone verte au sol, côté salle, quand la sortie est ouverte : y entrer suffit pour s'enfuir
     if (ouverte) {
-      const [dx, dy] = cote, cx = x + 0.5 - dx * 0.5, cy = y + 0.5 - dy * 0.5;
+      const vers = Math.atan2(-cote[1], -cote[0]), demi = Math.acos(0.5 / zone);
       ctx.fillStyle = `rgba(110,240,150,${0.34 + 0.12 * Math.sin(now / 260)})`;
       ctx.beginPath();
-      for (const [u, v] of [[-0.45, 0], [0.45, 0], [0.95, 1.9], [-0.95, 1.9]]) ctx.lineTo(cx - dx * v + dy * u, cy - dy * v + dx * u);
+      ctx.arc(x + 0.5, y + 0.5, zone, vers - demi, vers + demi);
+      ctx.closePath();
       ctx.fill();
+      ctx.save();
+      ctx.strokeStyle = "#7dea98";
+      ctx.lineWidth = trait * 2;
+      ctx.stroke();
+      ctx.restore();
     }
     if (cote[1] < 0) {
       // Même hauteur que la boiserie, sous le dessus du mur qui continue

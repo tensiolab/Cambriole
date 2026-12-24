@@ -189,7 +189,7 @@ export class ThiefBot implements Bot {
         const covered = foes.every((g) => !A.los(g, q));
         const closet = this.h.hide && A.m.closets.some((c) => A.i(mid(c)) === i);
         const ways = A.near(i).length;
-        goals.push({ p: q, c: use.d[i] * 0.3 - (theirs[i] - reach.d[i] * pace) - Math.min(theirs[i], 14) - ways - (covered ? 5 : 0)
+        goals.push({ p: q, c: use.d[i] * 0.3 - (theirs[i] - reach.d[i] * pace) - Math.min(theirs[i], 14) - ways - (covered ? 5 + 9 * me.lit : 0)
           - (closet && covered ? 9 : 0) - (away && dist(away, q) < 2.5 ? 3 : 0) });
       }
       flee = use;

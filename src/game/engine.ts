@@ -19,7 +19,8 @@ export const CONFIG = {
   guardSpeedMin: 1.8,
   stealSeconds: 3,
   stealRange: 1.2,
-  catchRange: 0.75,
+  catchRange: 0.9,
+  lightSeconds: 2, // temps passé dans la lumière d'un garde avant d'être arrêté ; la jauge redescend aussi vite
   noiseInterval: 0.45,
   noiseBlur: 1.5,
   noiseLife: 1.6,
@@ -36,6 +37,7 @@ export const CONFIG = {
   artsNeeded: 3, // œuvres à voler pour déclencher l'alarme (la carte en expose davantage)
   artsNeededCrowd: 2, // à partir de crowdPlayers joueurs
   crowdPlayers: 7,
+  exitRange: 1.6, // il suffit d'approcher d'une sortie ouverte : zone verte au sol
   openExits: 2, // sorties déverrouillées par l'alarme, tirées au sort
 
   // Pièce lancée : mêmes ondes qu'une course, pour que les gardes hésitent
@@ -194,6 +196,8 @@ export class Game {
   timeLeft = 0;
   thiefId: string | null = null;
   thiefVisibleFor = 0;
+  /** Secondes passées par le voleur dans la lumière des gardes. */
+  litFor = 0;
   alarm = false;
   openExits: Tile[] = [];
   /** Numéro de l'œuvre vedette, qui rapporte le double. */
@@ -328,6 +332,7 @@ export class Game {
     this.noises = [];
     this.timeLeft = practice ? CONFIG.practiceSeconds : CONFIG.roundSeconds;
     this.thiefVisibleFor = 0;
+    this.litFor = 0;
     this.noiseTimer = 0;
     this.trailTimer = 0;
     this.trail = [];
@@ -417,7 +422,7 @@ export class Game {
         a.wantsRun = a.role === "thief" && !!cmd.on;
         break;
       case "stealStart": {
-        if (a.role !== "thief" || a.hidden || !this.artInReach(a)) return;
+        if (a.role !== "thief" || a.hidden || a.stealing || !this.artInReach(a)) return;
         a.path = [];
         a.stealing = true;
         a.stealProgress = 0;
@@ -566,6 +571,7 @@ export class Game {
     this.shoot("smoke", thief.x, thief.y, by.pid);
     this.smokes.push({ x: thief.x, y: thief.y, left: CONFIG.smokeSeconds });
     this.thiefVisibleFor = 0;
+    this.litFor = 0;
     this.cancelSteal(thief);
     if (thief.hidden) this.leaveCloset(thief);
     for (const g of this.actors.values()) {
@@ -713,6 +719,8 @@ export class Game {
 
     // Vision des gardes et capture
     let seen = false;
+    let lighter: Actor | undefined; // le garde qui éclaire le voleur, le plus proche s'ils sont plusieurs
+    let lighterD = Infinity;
     const reach = this.inPassage(thief.x, thief.y) ? CONFIG.passageCatchRange : CONFIG.catchRange;
     for (const g of this.actors.values()) {
       if (g.role !== "guard") continue;
@@ -730,6 +738,7 @@ export class Game {
           if (honest && thief.hidden && Math.floor(thief.x) === c.x && Math.floor(thief.y) === c.y) {
             if (this.grab(thief, g)) return;
             seen = false;
+            lighter = undefined;
             break;
           }
           rec.emptySearches++;
@@ -741,20 +750,38 @@ export class Game {
       if (d <= reach) {
         if (this.grab(thief, g)) return;
         seen = false;
+        lighter = undefined;
         break;
       }
       if (this.sees(g, thief)) seen = true;
+      if (d < lighterD && this.lights(g, thief)) {
+        lighter = g;
+        lighterD = d;
+      }
     }
     const inSmoke = this.smokes.some((c) => Math.hypot(c.x - thief.x, c.y - thief.y) < 1.5);
+    if (lighter && !inSmoke) {
+      this.litFor += dt;
+      if (this.litFor >= CONFIG.lightSeconds - 1e-9) {
+        if (this.grab(thief, lighter)) return;
+        seen = false;
+      }
+    } else this.litFor = Math.max(0, this.litFor - dt);
     if (!thief.hidden && !inSmoke && this.activeCams.some((c) => this.cameraSees(c, thief))) seen = true;
     this.thiefVisibleFor = Math.max(seen ? CONFIG.revealLinger : 0, this.thiefVisibleFor - dt);
 
     // Évasion
-    if (this.alarm && this.openExits.some((e) => Math.floor(thief.x) === e.x && Math.floor(thief.y) === e.y)) {
+    if (this.alarm && this.openExits.some((e) => this.atExit(e, thief))) {
       return this.end("thief", "escaped");
     }
 
     if (this.timeLeft <= 0) return this.end("guards", "dawn");
+  }
+
+  private atExit(e: Tile, t: Actor) {
+    const x = e.x + 0.5;
+    const y = e.y + 0.5;
+    return Math.hypot(x - t.x, y - t.y) <= CONFIG.exitRange && lineOfSight(this.map!, t.x, t.y, x, y);
   }
 
   /** Équilibre : plus les gardes sont nombreux, plus ils marchent lentement. */
@@ -806,12 +833,17 @@ export class Game {
 
   sees(g: Actor, t: Actor): boolean {
     if (!this.map) return false;
+    if (Math.hypot(t.x - g.x, t.y - g.y) <= CONFIG.proximityRange && lineOfSight(this.map, g.x, g.y, t.x, t.y)) return true;
+    return this.lights(g, t);
+  }
+
+  /** Le voleur est dans la lumière de ce garde : son halo, ou sa lampe allumée. */
+  private lights(g: Actor, t: Actor): boolean {
     const dx = t.x - g.x;
     const dy = t.y - g.y;
     const d = Math.hypot(dx, dy);
-    if (!lineOfSight(this.map, g.x, g.y, t.x, t.y)) return false;
-    if (d <= CONFIG.proximityRange) return true;
-    const ang = Math.acos(Math.max(-1, Math.min(1, (dx * g.fx + dy * g.fy) / d)));
+    if (d > CONFIG.flashRange || !lineOfSight(this.map!, g.x, g.y, t.x, t.y)) return false;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (dx * g.fx + dy * g.fy) / (d || 1))));
     if (d <= CONFIG.passiveRange && ang <= CONFIG.passiveHalfAngle) return true;
     if (g.flashLeft > 0 && d <= CONFIG.flashRange && ang <= CONFIG.flashHalfAngle) return true;
     return false;
@@ -940,8 +972,13 @@ export class Game {
           sniffing: a.power === "dog" && a.powerLeft > 0,
           searching: a.searching ? { ...a.searching, progress: a.searchProgress / CONFIG.searchSeconds } : null,
         })),
-      thief: visible && thief ? { x: thief.x, y: thief.y } : null,
+      thief: visible && thief ? { x: thief.x, y: thief.y, ...this.thiefGauges(thief) } : null,
     };
+  }
+
+  /** Minuteurs au-dessus du voleur, de 0 à 1 : envoyés seulement à qui le voit déjà. */
+  private thiefGauges(thief: Actor) {
+    return { lit: Math.min(1, this.litFor / CONFIG.lightSeconds), steal: thief.stealProgress / CONFIG.stealSeconds };
   }
 
   /** Traces que les chiens flairent en ce moment : un peu anciennes, jamais la position actuelle. */
@@ -985,7 +1022,7 @@ export class Game {
       accomplice: a.role === "thief" ? this.players.find((p) => p.id === this.corruptId)?.name ?? null : null,
     };
     const thief = this.thiefId ? this.actors.get(this.thiefId) : undefined;
-    if (thief && (a.role === "thief" || pid === this.corruptId)) return { ...base, thief: { x: thief.x, y: thief.y }, you };
+    if (thief && (a.role === "thief" || pid === this.corruptId)) return { ...base, thief: { x: thief.x, y: thief.y, ...this.thiefGauges(thief) }, you };
     return { ...base, you };
   }
 
@@ -1005,6 +1042,7 @@ export class Game {
         noiseLife: CONFIG.noiseLife,
         cameraRange: CONFIG.cameraRange,
         coinRange: CONFIG.coinRange,
+        exitRange: CONFIG.exitRange,
       },
     };
   }

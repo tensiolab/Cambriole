@@ -21,7 +21,8 @@ export interface Percept {
   noises: { x: number; y: number; age: number }[];
   footprints: { x: number; y: number; age: number }[];
   guards: { id: string; x: number; y: number; fx: number; fy: number; flash: boolean; power: string | null; stunned: boolean }[];
-  thief: Pt | null;
+  /** lit : jauge rouge au-dessus du voleur, de 0 à 1. */
+  thief: (Pt & { lit: number }) | null;
   locks: Pt[];
   searched: Pt[];
   smokes: Pt[];

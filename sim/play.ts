@@ -41,7 +41,7 @@ export function playRound(o: Setup) {
   });
 
   let speech: Speech[] = [];
-  const stats = { spotted: 0, sightings: 0, coins: 0, hides: 0, bonks: 0, searches: 0, powers: 0, closest: 99, firstSeen: -1, alarmAt: -1, foundInCloset: false };
+  const stats = { byLight: 0, spotted: 0, sightings: 0, coins: 0, hides: 0, bonks: 0, searches: 0, powers: 0, closest: 99, firstSeen: -1, alarmAt: -1, foundInCloset: false };
   let was = false, now = 0, wasHidden = false;
   while (g.phase === "playing") {
     now += STEP;
@@ -74,7 +74,9 @@ export function playRound(o: Setup) {
     if (t.hidden && !wasHidden) stats.hides++;
     wasHidden = t.hidden;
     if (g.alarm && stats.alarmAt < 0) stats.alarmAt = now;
+    const smokes = t.smokesLeft, near = [...g.actors.values()].some((a) => a !== t && Math.hypot(a.x - t.x, a.y - t.y) <= CONFIG.catchRange + 0.4);
     g.tick(STEP);
+    if ((t.smokesLeft < smokes || g.lastResult?.reason === "caught") && !near && !t.hidden) stats.byLight++;
   }
   stats.foundInCloset = wasHidden && g.lastResult!.reason === "caught";
   return { ...g.lastResult!, ...stats, seconds: now };

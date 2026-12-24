@@ -137,6 +137,59 @@ test("la lampe révèle le voleur au loin, mais pas à travers un mur", () => {
   assert.equal(g.publicState().thief, null, "caché derrière le mur");
 });
 
+test("rester 2 secondes dans la lumière d'un garde, c'est être arrêté", () => {
+  const g = setup();
+  const t = g.actors.get("thief-1")!, guard = g.actors.get("guard-1")!;
+  const lit = () => g.viewFor("thief-1").thief!.lit;
+  put(g, "thief-1", 11.5, 10.5);
+  put(g, "guard-1", 5.5, 10.5, 1, 0);
+  guard.flashLeft = 99;
+  run(g, 1.5);
+  assert.ok(lit() > 0.7 && g.publicState().thief!.lit > 0.7);
+  // Hors de la lumière, la jauge se vide, et la télé n'en sait rien.
+  guard.fx = -1;
+  run(g, 1);
+  assert.ok(lit() > 0 && lit() < 0.4);
+  assert.equal(g.publicState().thief, null);
+  run(g, 1);
+  assert.equal(lit(), 0);
+  // Un fumigène sauve aussi de la lampe, même loin du garde.
+  guard.fx = 1;
+  t.smokesLeft = 1;
+  run(g, 2.1);
+  assert.equal(t.smokesLeft, 0);
+  assert.ok(guard.stunned > 0 && lit() === 0);
+  guard.stunned = 0;
+  guard.flashLeft = 99;
+  run(g, 2.5);
+  assert.equal(g.phase, "playing", "la fumée arrête la lumière");
+  run(g, 3);
+  assert.equal(g.lastResult?.reason, "caught");
+});
+
+test("entrer dans la zone verte d'une sortie ouverte suffit pour s'enfuir", () => {
+  for (const [ouverte, distance, fin] of [[true, 1.4, "escaped"], [true, 1.8, undefined], [false, 1.4, undefined]] as const) {
+    const g = setup();
+    const e = g.map!.exits.find((q) => q.x === 0)!;
+    g.alarm = true;
+    g.openExits = ouverte ? [e] : [];
+    put(g, "guard-1", 30.5, 1.5);
+    put(g, "thief-1", e.x + 0.5 + distance, e.y + 0.5);
+    g.tick(0.1);
+    assert.equal(g.lastResult?.reason, fin);
+  }
+});
+
+test("appuyer de nouveau sur Voler ne remet pas le vol à zéro", () => {
+  const g = setup();
+  const t = g.actors.get("thief-1")!;
+  put(g, "thief-1", g.arts[0].x + 0.5, g.arts[0].y + 0.5);
+  g.command("thief-1", { t: "stealStart" });
+  run(g, 1);
+  g.command("thief-1", { t: "stealStart" });
+  assert.ok(t.stealProgress > 0.9);
+});
+
 test("le voleur change à chaque manche", () => {
   const g = setup();
   g.timeLeft = 0.05;

@@ -40,7 +40,6 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     cas: label,
     "voleur gagne": pct(wins),
     musée: pct(wins, rs.filter((r) => r.mapId === "musee")),
-    manoir: pct(wins, rs.filter((r) => r.mapId === "manoir")),
     château: pct(wins, rs.filter((r) => r.mapId === "chateau")),
     aube: pct((r) => r.reason === "dawn"),
     alarme: pct((r) => r.alarmAt >= 0),
@@ -50,6 +49,7 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     repéré: avg((r) => r.sightings).toFixed(1),
     pièces: avg((r) => r.coins).toFixed(1),
     cachettes: avg((r) => r.hides).toFixed(1),
+    "arrêts à la lampe": avg((r) => r.byLight).toFixed(1),
     matraque: avg((r) => r.bonks).toFixed(1),
     "pris au placard": pct((r) => r.foundInCloset),
   };
