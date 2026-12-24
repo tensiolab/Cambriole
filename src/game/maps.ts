@@ -106,7 +106,7 @@ export const MAPS: MapDef[] = [
     // Un grand hall à colonnes sur toute la hauteur, et une salle des coffres dont on fait le tour
     id: "banque",
     name: "Banque Beaumarchais",
-    note: "La vedette est dans la salle des coffres : sa grande porte est lente et bruyante à ouvrir.",
+    note: "Le diamant de la salle des coffres suffit à gagner, mais sa grande porte est lente et bruyante à ouvrir.",
     rows: [
       "############################E####",
       "#C..V.....C#......V......#C.....#",

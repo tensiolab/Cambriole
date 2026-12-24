@@ -171,7 +171,7 @@ function showLobby(m) {
     : `Prochain voleur : ${m.nextThief}. Lieu : ${m.maps.find((l) => l.id === m.mapChoice)?.name ?? "au hasard"}. L'hôte ★ lance la partie.`;
   const r = m.lastResult;
   $("lastResult").innerHTML = r
-    ? `<div class="result ${r.winner}">${REASONS[r.reason]} (${r.stolen}/${r.total} œuvres)</div>`
+    ? `<div class="result ${r.winner}">${REASONS[r.reason]} (${r.jackpot ? "avec le diamant" : `${r.stolen}/${r.total} œuvres`})</div>`
     : "";
   if (r?.podium) $("lastResult").innerHTML = `<div class="cartouche"><b>Podium de la soirée</b><ol class="podium" style="columns:${r.podium.length > 4 ? 2 : 1}">${r.podium
     .map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts<small>${esc(p.title)}</small></li>`).join("")}</ol></div>`;
@@ -210,7 +210,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
     sound.mood(mood);
     $("timer").textContent = fmt(m.timeLeft);
     const n = m.arts.filter((a) => a.stolen).length;
-    $("stolen").textContent = m.alarm ? "Alarme ! Deux sorties sont ouvertes" : `${map.vault ? "Butin volé" : "Œuvres volées"} : ${n}/${m.artsNeeded}`;
+    $("stolen").textContent = m.alarm ? "Alarme ! Deux sorties sont ouvertes" : `${map.vault ? "Butin volé" : "Œuvres volées"} : ${n}/${m.artsNeeded}${map.vault ? ", ou le diamant" : ""}`;
     $("game").classList.toggle("alarm", m.alarm);
   } else if (m.t === "end" && m.practice) {
     endTimer = setTimeout(endReplay, 2500);

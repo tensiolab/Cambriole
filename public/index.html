@@ -287,7 +287,7 @@ function onLobby(m) {
     ? "Il faut au moins 2 joueurs."
     : `Prochain voleur : ${m.nextThief}.` + (isHost ? "" : ` Lieu : ${m.maps.find((l) => l.id === m.mapChoice)?.name ?? "au hasard"}. L'hôte ★ lance la partie.`);
   const r = m.lastResult;
-  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${figurine(r.winner === "thief" ? "voleur" : "garde-portrait")}<div>${REASONS[r.reason]}<br>${esc(r.thiefName)} a volé ${r.stolen}/${r.total} œuvres${r.star ? ", dont la vedette" : ""}.${r.corruptName ? ` ${esc(r.corruptName)} était corrompu !` : ""}</div></div>` : "";
+  $("lobbyResult").innerHTML = r ? `<div class="result ${r.winner}">${figurine(r.winner === "thief" ? "voleur" : "garde-portrait")}<div>${REASONS[r.reason]}<br>${esc(r.thiefName)} a volé ${r.jackpot ? "le diamant du coffre-fort" : `${r.stolen}/${r.total} œuvres${r.star ? ", dont la vedette" : ""}`}.${r.corruptName ? ` ${esc(r.corruptName)} était corrompu !` : ""}</div></div>` : "";
   if (over) $("lobbyResult").innerHTML += `<ol class="podium">${over.map((p) => `<li><b>${esc(p.name)}</b>, ${p.score} pts<small>${esc(p.title)}</small></li>`).join("")}</ol>`;
   habiller($("lobbyResult"));
 }
@@ -412,13 +412,13 @@ function tipFor(m, you) {
     if (m.thief.lit) return "Tu es dans la lumière ! Sors-en avant que le cadran rouge soit plein !";
     if (you.bonkTarget) return "Un garde à portée ! Un coup de matraque l'assomme, mais tout le monde te verra.";
     if (you.canCrack) return `Verrou ${m.vault.opened + 1} sur ${m.vault.locks} : garde le doigt appuyé. Attention, ça claque !`;
-    if (you.canSteal || you.stealing) return oeuvreProche(m) === m.star ? "L'œuvre vedette, double points ! Garde le doigt appuyé." : "Garde le doigt appuyé pour voler l'œuvre.";
+    if (you.canSteal || you.stealing) return oeuvreProche(m) === m.star ? map.vault ? "Le diamant ! Garde le doigt appuyé : il suffit pour t'enfuir." : "L'œuvre vedette, double points ! Garde le doigt appuyé." : "Garde le doigt appuyé pour voler l'œuvre.";
     if (you.spotted) return "Ils te voient ! Cours !";
     if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
     if (you.canHide) return "Une armoire ! Tu peux t'y cacher.";
     if (you.accomplice) return `Ton complice secret : ${you.accomplice}.`;
     if (map.passages?.some((p) => Math.hypot(p.x + 0.5 - m.thief.x, p.y + 0.5 - m.thief.y) < 2.5)) return "Derrière la tapisserie, un passage pour toi seul.";
-    return `Vole ${m.artsNeeded} œuvres, puis fuis. L'étoile vaut double.`;
+    return map.vault ? `Vole ${m.artsNeeded} butins, ou juste le diamant du coffre-fort, puis fuis.` : `Vole ${m.artsNeeded} œuvres, puis fuis. L'étoile vaut double.`;
   }
   if (you.knocked) return `BONK ! Le voleur t'a assommé. Tu te réveilles dans ${you.stunned} s.`;
   if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;

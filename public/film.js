@@ -47,7 +47,7 @@ function highlights(film, map, star) {
   const told = film.events.flatMap((e) => {
     if (e.k === "steal") {
       const vedette = star && Math.floor(e.x) === star.x && Math.floor(e.y) === star.y;
-      const text = vedette ? "Il vole l'œuvre vedette !" : `${ORDINALS[stolen] ?? "Encore une"} œuvre volée !`;
+      const text = vedette ? (map.vault ? "Il vole le diamant !" : "Il vole l'œuvre vedette !") : `${ORDINALS[stolen] ?? "Encore une"} œuvre volée !`;
       stolen++;
       return [{ at: e.at, text, sound: "stolen" }];
     }
