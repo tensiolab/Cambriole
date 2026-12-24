@@ -61,21 +61,18 @@ export const hautParleurSVG = (allume) =>
 
 /** Icônes des actions, sur les boutons des téléphones. */
 const img = (nom, classe = "") => `<img src="/images/${nom}.webp" alt="" class="${classe}">`;
-const svg = (dessin, classe = "") =>
-  `<svg viewBox="0 0 48 48" class="${classe}" fill="none" stroke="#0d0d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${dessin}</svg>`;
-const fleche = (sens) => svg(`<path d="M4 18h20V6l20 18-20 18V30H4z" fill="#fffaf0" stroke-width="5"${sens < 0 ? ' transform="matrix(-1 0 0 1 48 0)"' : ""}/>`, "coin");
-// Main du voleur : la manche de sa veste, la paume, puis quatre doigts refermés sur le bord de l'objet
-const MAIN = `<g transform="rotate(38 24 24)"><path d="M36 11h22v26H36z" fill="#5fa9cf"/><path d="M32 12h6v24h-6z" fill="#fffaf0"/><path d="M14 11h15q4 0 4 4v18q0 4-4 4H17z" fill="#f0b88a"/>${[8, 15, 22, 29].map((y, i) => `<rect x="${[6, 2, 3, 7][i]}" y="${y}" width="19" height="8" rx="4" fill="#f0b88a"/>`).join("")}</g>`;
+const svg = (dessin) =>
+  `<svg viewBox="0 0 48 48" fill="none" stroke="#0d0d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${dessin}</svg>`;
 export const ICONES = {
   courir: svg('<path d="M1 14h11M-3 25h11M0 36h9" stroke-width="4"/>') + img("voleur", "penche"),
   piece: img("objet-piece"),
-  cacher: img("objet-armoire") + fleche(-1),
-  sortir: img("objet-armoire") + fleche(1),
+  cacher: img("objet-armoire") + img("fleche", "coin fleche retourne"),
+  sortir: img("objet-armoire") + img("fleche", "coin fleche"),
   matraque: img("objet-matraque", "retourne"),
   /** La main du voleur qui attrape l'œuvre donnée. */
-  voler: (oeuvre) => img(oeuvre) + svg(MAIN, "main"),
+  voler: (oeuvre) => img(oeuvre) + img("main", "coin main"),
   lampe: svg('<g transform="rotate(-35 24 24)"><path d="M1 19h20v10H1z" fill="#c4453a"/><path d="M21 19l8-5v20l-8-5z" fill="#f1ddaa"/><path d="M11 19v-3h5v3" fill="#0d0d14"/><path d="M36 24h11M35 15l9-5M35 33l9 5" stroke-width="4"/></g>'),
-  fouiller: img("objet-armoire") + svg('<path d="M29 29l14 14" stroke-width="11"/><path d="M31 31l11 11" stroke="#a8322c" stroke-width="5"/><circle cx="19" cy="19" r="14" fill="#cfe6ee" stroke-width="5"/><path d="M11 18q1-6 7-7" stroke="#fff"/>', "coin"),
+  fouiller: img("objet-armoire") + img("loupe", "coin loupe"),
   annuler: svg('<path d="M10 10l28 28M38 10L10 38" stroke-width="8"/>'),
   // Talents des gardes
   dog: img("chien"),
