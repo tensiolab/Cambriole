@@ -34,6 +34,7 @@ export function createTvSounds() {
         // Tout ceci est affiché à la télé. Une pièce lancée sonne exprès comme des pas.
         if (state.smokes.length > prev.smokes.length) effects.push({ name: "smoke" });
         if (state.bonks.length > prev.bonks.length) effects.push({ name: "bonk" });
+        if (state.vault?.opened > prev.vault?.opened) effects.push({ name: "vault" });
         if (state.locks.length > prev.locks.length) effects.push({ name: "gate" });
         if (state.cams.length > prev.cams.length) effects.push({ name: "camera" });
         if (state.searched.length > prev.searched.length) effects.push({ name: "closet" });

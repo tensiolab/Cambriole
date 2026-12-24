@@ -15,6 +15,9 @@ for (const kv of tweaks.split(",").filter(Boolean)) {
   (CONFIG as any)[k] = Number(v);
 }
 
+/** Une seule carte, par exemple : CARTE=banque npm run sim -- 100 */
+const carte = MAPS.findIndex((m) => m.id === process.env.CARTE);
+
 const CASES: [string, Partial<Setup> & { players: number }][] = [2, 3, 4, 5, 6, 7, 8].map((n) => [`${n} joueurs`, { players: n }]);
 if (mode !== "court") CASES.push(
   ["4 j., voleur sans pièce", { players: 4, thief: { ...FULL, coin: false } }],
@@ -31,7 +34,7 @@ if (mode !== "court") CASES.push(
 
 function batch(label: string, o: Partial<Setup> & { players: number }) {
   const rs: ReturnType<typeof playRound>[] = [];
-  for (let i = 0; i < N; i++) rs.push(playRound({ seed: 1000 + i, map: i % MAPS.length, thief: FULL, guards: FULL, ...o }));
+  for (let i = 0; i < N; i++) rs.push(playRound({ seed: 1000 + i, map: carte < 0 ? i % MAPS.length : carte, thief: FULL, guards: FULL, ...o }));
   type R = (typeof rs)[0];
   const avg = (f: (r: R) => number, l = rs) => l.reduce((a, r) => a + f(r), 0) / (l.length || 1);
   const pct = (f: (r: R) => boolean, l = rs) => `${Math.round(100 * avg((r) => (f(r) ? 1 : 0), l))} %`;
@@ -40,8 +43,10 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     cas: label,
     "voleur gagne": pct(wins),
     musée: pct(wins, rs.filter((r) => r.mapId === "musee")),
-    manoir: pct(wins, rs.filter((r) => r.mapId === "manoir")),
     château: pct(wins, rs.filter((r) => r.mapId === "chateau")),
+    banque: pct(wins, rs.filter((r) => r.mapId === "banque")),
+    "coffre ouvert": pct((r) => r.vault >= CONFIG.vaultLocks, rs.filter((r) => r.mapId === "banque")),
+    vedette: pct((r) => r.star, rs.filter((r) => r.mapId === "banque")),
     aube: pct((r) => r.reason === "dawn"),
     alarme: pct((r) => r.alarmAt >= 0),
     œuvres: avg((r) => r.stolen).toFixed(1),
@@ -50,6 +55,7 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     repéré: avg((r) => r.sightings).toFixed(1),
     pièces: avg((r) => r.coins).toFixed(1),
     cachettes: avg((r) => r.hides).toFixed(1),
+    "arrêts à la lampe": avg((r) => r.byLight).toFixed(1),
     matraque: avg((r) => r.bonks).toFixed(1),
     "pris au placard": pct((r) => r.foundInCloset),
   };

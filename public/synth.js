@@ -346,6 +346,14 @@ export function createSynth(ctx, { reverb = true, rng = Math.random } = {}) {
       // Les étoiles tournent
       for (let i = 0; i < 6; i++) tone(fxBus, t + 0.25 + i * 0.11, { f: i % 2 ? 1760 : 2093, dur: 0.12, vol: 0.07, type: "triangle" });
     },
+    // Verrou du coffre-fort : le volant grince, puis un gros pêne d'acier tombe
+    vault(t) {
+      duckMusic(t, 0.6, 0.4);
+      for (let i = 0; i < 4; i++) noise(fxBus, t + i * 0.06, { f: 1900 + i * 150, dur: 0.03, vol: 0.25, q: 6 });
+      noise(fxBus, t + 0.28, { f: 500, dur: 0.12, vol: 0.6, q: 1 });
+      tone(fxBus, t + 0.28, { f: 130, to: 48, dur: 0.4, vol: 0.55 });
+      for (const f of [311, 466, 739]) tone(fxBus, t + 0.29, { f, dur: 0.9, vol: 0.07, type: "triangle" });
+    },
     gate(t) {
       for (let i = 0; i < 5; i++) noise(fxBus, t + i * 0.05, { f: 2600 - i * 200, dur: 0.04, vol: 0.3, q: 5 });
       for (const f of [220, 415, 690]) tone(fxBus, t + 0.28, { f, dur: 0.5, vol: 0.1, type: "triangle" });

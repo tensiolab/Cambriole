@@ -51,12 +51,12 @@ const THEMES = {
     portes: ["chateau-fermee", "chateau-ouverte"], bois: ["#7a5236", "#5c4238", "#5e3d28", "#46322d"],
     objets: ["calice", "heaume", "epee", "coffre", "sceptre", "bouclier"],
   },
-  // Décor provisoire, en attendant ses propres images
   banque: {
-    sol: "parquet", chaleur: "#9dbb9a", hall: "marbre", mur: "mur", panneau: 432 / 232,
-    salles: ["#f0d2a8", "#e6c49a", "#f3dcb4"],
-    portes: ["porte-fermee", "porte-ouverte"], bois: ["#7a4630", "#5a3a36", "#c79a4a", "#8d7048"],
-    objets: ["vase", "horloge", "couronne", "coffre", "oeuf"], butin: true, colonnes: true,
+    sol: "banque-moquette", chaleur: "#ffffff", hall: "banque-marbre", mur: "banque-mur", panneau: 311 / 232,
+    salles: ["#ffffff"],
+    portes: ["banque-fermee", "banque-ouverte"], bois: ["#6b2f28", "#4e2a33", "#c79a4a", "#8d7048"],
+    objets: ["sac", "mallette", "diamant", "lingots", "coffret", "pieces"], // dans l'ordre du plan : le diamant est au coffre-fort
+    butin: true, colonnes: true, guichets: true,
   },
 };
 const theme = (map) => THEMES[map?.id] ?? MUSEE;
@@ -67,7 +67,7 @@ const estObjet = (i, map) => theme(map).butin || i % 2 === 1;
 export const imageOeuvre = (i, map) => (theme(map).butin ? `objet-${theme(map).objets[i % theme(map).objets.length]}` : i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
 const DECOR = [...LIEUX.flatMap((l) => [l.sol, l.hall, l.mur]), ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+const ACCESSOIRES = ["coffre-porte", "coffre-volant", "objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
 for (const n of [...DECOR, ...ACCESSOIRES, ...LIEUX.flatMap((l) => l.objets.map((o) => `objet-${o}`)), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
@@ -174,6 +174,19 @@ const coffreOuvert = (state) => !!state?.vault && state.vault.opened >= state.va
 const estColonne = (map, x, y) =>
   !!theme(map).colonnes && x > 0 && y > 0 && estMur(map, x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => !estMur(map, x + dx, y + dy));
 
+/** Guichets : pans de mur verticaux qui ne touchent rien d'autre, { x, y, h }. */
+function guichets(map) {
+  const liste = [];
+  for (let x = 1; x < map.w - 1; x++) for (let y = 1; y < map.h - 1; y++) {
+    if (!estMur(map, x, y)) continue;
+    const y0 = y;
+    let seul = !estMur(map, x, y0 - 1);
+    for (; y < map.h && estMur(map, x, y); y++) seul &&= !estMur(map, x - 1, y) && !estMur(map, x + 1, y);
+    if (seul && y < map.h && y - y0 > 1) liste.push({ x, y: y0, h: y - y0 });
+  }
+  return liste;
+}
+
 function peindre(map, s, trait, nuit, vitres) {
   const c = document.createElement("canvas");
   c.width = Math.ceil((map.w + 2 * MARGE) * s);
@@ -184,6 +197,10 @@ function peindre(map, s, trait, nuit, vitres) {
   g.lineCap = g.lineJoin = "round";
   const { id, hall } = reperer(map);
   const lieu = theme(map);
+  const coffre = map.vault ? id[map.vault.y - 1][map.vault.x] : -2; // la salle des coffres, blindée
+  // Le marbre passe aussi sous les colonnes et entre les guichets
+  const cote = (x, y) => id[y]?.[x] === hall || estColonne(map, x, y);
+  const marbre = (x, y) => id[y][x] === hall || id[y][x] === coffre || (id[y][x] < 0 && !!lieu.guichets && ((cote(x - 1, y) && cote(x + 1, y)) || (cote(x, y - 1) && cote(x, y + 1))));
   const salle = (x, y) => lieu.salles[Math.max(0, id[y]?.[x] ?? 0) % lieu.salles.length];
   const mur = (x, y) => estMur(map, x, y);
   const face = (x, y) => mur(x, y) && !estColonne(map, x, y) && y >= 0 && y + 1 < map.h && !mur(x, y + 1);
@@ -207,7 +224,7 @@ function peindre(map, s, trait, nuit, vitres) {
     const t = reduite(lieu.sol, image(lieu.sol), Math.round(PARQUET * s), 0);
     const m = t.marge;
     for (let y = 0; y < map.h; y += PARQUET)
-      for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET, PARQUET);
+      for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET + 0.02, PARQUET + 0.02);
   }
   g.restore();
   // Teinte plus chaude, comme sous une lampe
@@ -215,14 +232,14 @@ function peindre(map, s, trait, nuit, vitres) {
   rect(0, 0, map.w, map.h, lieu.chaleur);
   g.globalCompositeOperation = "source-over";
 
-  // Autre sol dans la plus grande salle
+  // Autre sol dans la plus grande salle, et dans la salle des coffres
   if (prete(image(lieu.hall))) {
     const t = reduite(lieu.hall, image(lieu.hall), Math.round(PARQUET * s), 0), m = t.marge;
     g.save();
     g.beginPath();
-    cases((x, y) => id[y][x] === hall && g.rect(x, y, 1, 1));
+    cases((x, y) => marbre(x, y) && g.rect(x, y, 1, 1));
     g.clip();
-    for (let y = 0; y < map.h; y += PARQUET) for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET, PARQUET);
+    for (let y = 0; y < map.h; y += PARQUET) for (let x = 0; x < map.w; x += PARQUET) g.drawImage(t, m, m, t.width - 2 * m, t.height - 2 * m, x, y, PARQUET + 0.02, PARQUET + 0.02);
     g.restore();
   }
 
@@ -266,6 +283,13 @@ function peindre(map, s, trait, nuit, vitres) {
 
   // Dessus des murs, presque noir
   cases((x, y) => mur(x, y) && !estColonne(map, x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
+  // Guichets : un comptoir d'acajou bordé de laiton
+  if (lieu.guichets) for (const { x, y, h } of guichets(map)) {
+    rect(x, y, 1, h, nuit ? "#3d2a38" : "#6b2f28");
+    g.strokeStyle = nuit ? "#8d7048" : "#d9a648";
+    g.lineWidth = 0.07;
+    g.strokeRect(x + 0.16, y + 0.18, 0.68, h - FACE - 0.32);
+  }
 
   // Faces des murs : boiseries à moulures, d'un seul tenant sur chaque pan
   const boiserie = image(lieu.mur);
@@ -287,6 +311,14 @@ function peindre(map, s, trait, nuit, vitres) {
       }
       g.globalCompositeOperation = "multiply";
       for (let k = x0; k <= x; k++) rect(k, h, 1.02, FACE, salle(k, y + 1));
+      g.globalCompositeOperation = "source-over";
+      // Salle des coffres : des casiers d'acier, chacun avec sa petite serrure
+      for (let k = x0; k <= x; k++) if (id[y + 1][k] === coffre) for (let i = 0; i < 6; i++) {
+        const X = k + (i % 2) / 2, Y = h + (i >> 1) * (FACE / 3);
+        rect(X, Y, 0.52, FACE / 3, ENCRE);
+        rect(X + 0.03, Y + 0.03, 0.44, FACE / 3 - 0.05, (k * 5 + i * 3) % 7 ? "#8fa9ad" : "#7a959b");
+        rect(X + 0.22, Y + 0.1, 0.08, 0.08, "#e0b04a");
+      }
       g.restore();
     }
   }
@@ -295,7 +327,7 @@ function peindre(map, s, trait, nuit, vitres) {
     if (!face(x, y)) return;
     const h = y + 1 - FACE;
     const vitre = vitres.some((f) => f.cote === "haut" && f.y === y + 1 && x >= f.x && x < f.x + 2);
-    if ((x * 7 + y * 5) % 8 === 0 && !vitre && map.rows[y + 1][x] !== "E") {
+    if ((x * 7 + y * 5) % 8 === 0 && !vitre && map.rows[y + 1][x] !== "E" && id[y + 1][x] !== coffre) {
       const i = image(`oeuvre-${1 + (((x >> 2) * 5 + y * 3) % NB_TABLEAUX)}`);
       if (prete(i)) {
         const ph = FACE * 0.72, r = reduite(i.src, i, Math.round(ph * s), 0);
@@ -311,19 +343,6 @@ function peindre(map, s, trait, nuit, vitres) {
       g.moveTo(x, h); g.lineTo(x + 0.18, h); g.lineTo(x + 0.42, y + 1); g.lineTo(x, y + 1);
       g.fill();
     }
-  });
-
-  // Colonnes de marbre : le socle, le fût cannelé, puis le chapiteau vu un peu d'en haut
-  cases((x, y) => {
-    if (!estColonne(map, x, y)) return;
-    const bloc = (X, Y, w, h, f) => { rect(x + X, y + Y, w, h, f); g.strokeStyle = ENCRE; g.lineWidth = trait; g.strokeRect(x + X, y + Y, w, h); };
-    bloc(0, 0.76, 1, 0.24, "#cbb994");
-    bloc(0.13, 0.2, 0.74, 0.56, "#efe4c8");
-    rect(x + 0.62, y + 0.22, 0.23, 0.52, "#cbb994");
-    for (const u of [0.3, 0.46, 0.62]) ligne([[x + u, y + 0.28], [x + u, y + 0.74]], trait * 0.6, "#a8946c");
-    bloc(0.13, 0.7, 0.74, 0.08, "#e0b04a");
-    bloc(0, 0.12, 1, 0.16, "#e0b04a");
-    bloc(0, -0.1, 1, 0.24, "#efe4c8");
   });
 
   // Contours
@@ -353,7 +372,7 @@ function peindre(map, s, trait, nuit, vitres) {
   if (nuit) {
     g.globalCompositeOperation = "multiply";
     // Un seul tracé par teinte, pour ne pas marquer les joints entre les cases
-    for (const [teinte, garder] of [["#6d668f", (x, y) => !mur(x, y)], ["#8781ab", face]]) {
+    for (const [teinte, garder] of [["#6d668f", (x, y) => !mur(x, y) || estColonne(map, x, y)], ["#8781ab", face]]) {
       g.beginPath();
       cases((x, y) => garder(x, y) && g.rect(x, y, 1, 1));
       g.fillStyle = teinte;
@@ -702,7 +721,10 @@ export function createRenderer(canvas) {
           }
           const nom = imageOeuvre(i, map);
           if (a.stolen) vole(haut - 0.12 * u, h * 0.3);
-          else if (prete(image(nom))) poser(nom, image(nom), cx, haut + 0.05 * u, 1.35 * u, false, 0, 1);
+          else if (prete(image(nom))) {
+            const { naturalWidth: L, naturalHeight: H } = image(nom);
+            poser(nom, image(nom), cx, haut + 0.05 * u, Math.min(1.35, (1.75 * H) / L) * u, false, 0, 1);
+          }
         } });
         return;
       }
@@ -749,12 +771,38 @@ export function createRenderer(canvas) {
       if (prete(image("objet-bouclier"))) poser("objet-bouclier", image("objet-bouclier"), x + 0.5, y + 0.88, 0.5, false);
     } });
 
+    // Colonnes de marbre : le socle, le fût cannelé, puis le chapiteau
+    map.rows.forEach((ligne, y) => [...ligne].forEach((_, x) => {
+      if (!estColonne(map, x, y)) return;
+      scene.push({ y: y + 0.95, f() {
+        const pierre = aplat("#efe4c8", "#a29aa0"), ombre = aplat("#c9b78f", "#81767f"), or = aplat("#e0b04a", "#98794a");
+        ctx.fillStyle = "rgba(14,10,24,0.45)";
+        ctx.fillRect(x + 0.95, y + 0.62, 0.35, 0.36);
+        for (const [X, Y, w, h, f] of [
+          [0.06, 0.7, 0.88, 0.28, ombre], [0.12, 0.6, 0.76, 0.14, pierre], // socle
+          [0.2, -0.42, 0.6, 1.04, pierre], // fût
+          [0.14, -0.5, 0.72, 0.12, or], [0.02, -0.72, 0.96, 0.24, pierre], // chapiteau
+        ]) {
+          ctx.fillStyle = f;
+          ctx.fillRect(x + X, y + Y, w, h);
+          if (h > 1) { ctx.fillStyle = ombre; ctx.fillRect(x + 0.6, y + Y, 0.2, h); }
+          ctx.strokeStyle = ENCRE;
+          ctx.lineWidth = trait;
+          ctx.strokeRect(x + X, y + Y, w, h);
+        }
+        ctx.strokeStyle = ombre;
+        ctx.beginPath();
+        for (const u of [0.34, 0.47]) { ctx.moveTo(x + u, y - 0.34); ctx.lineTo(x + u, y + 0.55); }
+        ctx.stroke();
+      } });
+    }));
+
     // Porte du coffre-fort
     if (map.vault && state?.vault) {
       const { opened } = state.vault;
       if (!clac || clac.map !== opts.map || opened < clac.opened) clac = { map: opts.map, opened, at: -Infinity };
       else if (opened > clac.opened) clac = { map: opts.map, opened, at: now };
-      scene.push({ y: map.vault.y + map.vault.h - 0.02, f: () => porteCoffre(map.vault, state.vault, trait, now) });
+      scene.push({ y: map.vault.y + map.vault.h - 0.02, f: () => porteCoffre(map.vault, state.vault, trait, now, sombre) });
       const age = (now - clac.at) / 1000;
       if (age < 1.6) alertes.push(() => {
         const k = Math.max(1, (22 * dpr) / s) * Math.min(1, 0.5 + age * 6), x = map.vault.x + 0.5, y = map.vault.y - 0.6;
@@ -803,6 +851,22 @@ export function createRenderer(canvas) {
       return bas - taille;
     };
 
+    /** Minuteur au-dessus d'une tête : un cadran qui se remplit. */
+    const minuteur = (x, haut, part, couleur, signe = "") => {
+      const k = Math.max(taille / 2.6, (20 * dpr) / s), r = 0.5 * k, y = Math.max(r * 1.2, haut - 0.35 * k);
+      const disque = (rayon, col, de = 0, a = Math.PI * 2) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, rayon, de, a);
+        ctx.fill();
+      };
+      disque(r * 1.2, ENCRE);
+      disque(r, "#fffaf0");
+      disque(r, couleur, -Math.PI / 2, -Math.PI / 2 + Math.min(1, part) * Math.PI * 2);
+      if (signe) contourTexte(signe, x, y + 0.27 * k, 0.75 * k, "#ffe14d");
+    };
+
     /** Garde assis par terre, étoiles autour de la tête. */
     const assomme = (p, couleur) => {
       const h = taille * 0.66, bas = p.y + 0.5, img = garde(couleur, "-assomme");
@@ -830,15 +894,7 @@ export function createRenderer(canvas) {
         if (ctx !== ecran) return;
         const k = taille / 2.6;
         if (g.stunned && !g.knocked) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
-        if (g.searching) alertes.push(() => {
-          for (const [l, col] of [[0.3, ENCRE], [0.17, "#ffe14d"]]) {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = l * k;
-            ctx.beginPath();
-            ctx.arc(p.x, haut + 0.2 * k, 0.45 * k, -Math.PI / 2, -Math.PI / 2 + g.searching.progress * Math.PI * 2);
-            ctx.stroke();
-          }
-        });
+        if (g.searching) alertes.push(() => minuteur(p.x, haut, g.searching.progress, "#f0a92e"));
       } });
       // Le maître-chien ne se promène jamais seul
       if (g.power === "dog" && prete(image("chien"))) {
@@ -860,7 +916,12 @@ export function createRenderer(canvas) {
         }
         const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
         ctx.restore();
-        if (!opts.thiefIsYou && ctx === ecran) alertes.push(() => {
+        if (ctx !== ecran) return;
+        const { lit, steal } = state.thief, ecart = lit && steal ? 0.65 * Math.max(taille / 2.6, (20 * dpr) / s) : 0;
+        if (steal) alertes.push(() => minuteur(p.x + ecart, haut, steal, "#4fc45e"));
+        // Dans la lumière d'un garde : quand le cadran rouge est plein, il est pris
+        if (lit) alertes.push(() => minuteur(p.x - ecart, haut, lit, "#ff3b2e", "!"));
+        else if (!opts.thiefIsYou) alertes.push(() => {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
           contourTexte("!", p.x, haut - 0.2 * k, 0.65 * k, "#ff5a4a");
@@ -1154,42 +1215,34 @@ export function createRenderer(canvas) {
    * Porte ronde du coffre-fort, de face dans son mur épais, avec un voyant par verrou.
    * Ouverte, elle est rabattue contre le mur, à droite du passage.
    */
-  function porteCoffre({ x, y, h }, { opened, locks }, trait, now) {
+  function porteCoffre({ x, y, h }, { opened, locks }, trait, now, sombre) {
     const c = (clair, fonce) => (sombre ? fonce : clair), ouverte = opened >= locks;
     const bas = y + h, haut = bas - Math.min(h, 2) + 0.2, r = (bas - haut) / 2 - 0.08;
     ctx.strokeStyle = ENCRE;
     ctx.lineWidth = trait;
-    const boite = (X, Y, w, k, f) => { ctx.fillStyle = f; ctx.fillRect(X, Y, w, k); ctx.strokeRect(X, Y, w, k); };
     const disque = (X, Y, R, f) => { ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill(); ctx.stroke(); };
-    const acier = c("#93a0ab", "#646a82"), clair = c("#c3ccd2", "#868ba0"), laiton = c("#e0b04a", "#98794a");
-    // Façade d'acier
-    if (ouverte) for (const X of [x - 1, x + 1]) boite(X, haut, X < x ? 1 : 2.1, bas - haut, acier);
-    else boite(x - 1, haut, 3, bas - haut, acier);
+    const acier = c("#5c7378", "#434f62"), laiton = c("#e0b04a", "#98794a");
+    // Façade d'acier, rivetée
+    const boite = (X, Y, w, k) => {
+      ctx.fillStyle = acier;
+      ctx.fillRect(X, Y, w, k);
+      ctx.strokeRect(X, Y, w, k);
+      for (const u of [X + 0.1, X + w - 0.1]) for (const v of [Y + 0.1, Y + k - 0.1]) disque(u, v, 0.035, laiton);
+    };
+    if (ouverte) [[x - 1, 1], [x + 1, 2.1]].forEach(([X, w]) => boite(X, haut, w, bas - haut));
+    else boite(x - 1, haut, 3, bas - haut);
     const cx = ouverte ? x + 2.05 : x + 0.5, cy = (haut + bas) / 2;
-    disque(cx, cy, r, laiton);
-    disque(cx, cy, r * 0.9, clair);
-    disque(cx, cy, r * 0.66, acier);
-    for (let i = 0; i < 12; i++) disque(cx + Math.cos((i * Math.PI) / 6) * r * 0.78, cy + Math.sin((i * Math.PI) / 6) * r * 0.78, r * 0.055, laiton);
-    // Le volant tourne un peu à chaque verrou
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(opened * 0.7 + Math.max(0, 1 - (now - (clac?.at ?? 0)) / 500) * 2);
-    for (const [l, col] of [[trait * 4, ENCRE], [trait * 2, laiton]]) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = l;
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI) / 3;
-        ctx.moveTo(-Math.cos(a) * r * 0.52, -Math.sin(a) * r * 0.52);
-        ctx.lineTo(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52);
-      }
-      ctx.moveTo(r * 0.36, 0);
-      ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
-      ctx.stroke();
+    // Le volant fait un quart de tour à chaque verrou
+    const tour = Math.min(1, (now - (clac?.at ?? -Infinity)) / 700);
+    for (const [nom, angle] of [["coffre-porte", 0], ["coffre-volant", -((1 - tour) ** 2) * (Math.PI / 2)]]) {
+      if (!prete(image(nom))) continue;
+      const t = (sombre ? assombrie : reduite)(nom, image(nom), Math.round(2 * r * layout.s), 0), w = t.width / layout.s;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.drawImage(t, -w / 2, -w / 2, w, w);
+      ctx.restore();
     }
-    ctx.restore();
-    ctx.strokeStyle = ENCRE;
-    ctx.lineWidth = trait;
     // Un voyant par verrou : rouge, puis vert
     for (let i = 0; i < locks; i++) disque(x - 0.76, cy + (i - (locks - 1) / 2) * 0.42, 0.13, i < opened ? "#7dea98" : c("#e8553f", "#b03c3a"));
   }

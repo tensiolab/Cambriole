@@ -9,6 +9,7 @@ export interface Speech { from: string; at: number; kind: "je-vais" | "je-le-voi
 export interface GameMapInfo {
   id: string; w: number; h: number; rows: string[];
   arts: Pt[]; exits: Pt[]; doors: Pt[]; closets: Pt[]; cameras: Pt[]; passages: Pt[];
+  vault: (Pt & { h: number }) | null;
 }
 
 export interface Percept {
@@ -18,10 +19,13 @@ export interface Percept {
   openExits: Pt[];
   arts: { x: number; y: number; stolen: boolean }[];
   star: number;
+  /** Voyants de la porte du coffre-fort. */
+  vault: { opened: number; locks: number } | null;
   noises: { x: number; y: number; age: number }[];
   footprints: { x: number; y: number; age: number }[];
   guards: { id: string; x: number; y: number; fx: number; fy: number; flash: boolean; power: string | null; stunned: boolean }[];
-  thief: Pt | null;
+  /** lit : jauge rouge au-dessus du voleur, de 0 à 1. */
+  thief: (Pt & { lit: number }) | null;
   locks: Pt[];
   searched: Pt[];
   smokes: Pt[];
@@ -39,7 +43,7 @@ export function readMap(start: any): GameMapInfo {
       if (c === "A") arts.push({ x, y });
       if (c === "E") exits.push({ x, y });
     }));
-  return { id: m.id, w: m.w, h: m.h, rows: m.rows.map((r: string) => r.replace(/[TG]/g, ".")), arts, exits, doors: m.doors, closets: m.closets, cameras: m.cameras, passages: m.passages };
+  return { id: m.id, w: m.w, h: m.h, rows: m.rows.map((r: string) => r.replace(/[TG]/g, ".")), arts, exits, doors: m.doors, closets: m.closets, cameras: m.cameras, passages: m.passages, vault: m.vault };
 }
 
 /** Copie champ par champ de ce qui est dessiné : un champ envoyé mais non affiché n'arrive pas ici. */
@@ -53,6 +57,7 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     openExits: m.openExits,
     arts: m.arts,
     star: m.star,
+    vault: m.vault,
     noises: m.noises,
     footprints: m.footprints,
     guards: m.guards.map((g: any) => ({ id: g.id, x: g.x, y: g.y, fx: g.fx, fy: g.fy, flash: g.flash, power: g.power, stunned: g.stunned })),
@@ -61,7 +66,7 @@ export function perceive(raw: string, now: number, speech: Speech[]): Percept {
     searched: m.searched,
     smokes: m.smokes,
     you: {
-      role: y.role, flashCd: y.flashCd, stealing: y.stealing, canSteal: y.canSteal, spotted: y.spotted,
+      role: y.role, flashCd: y.flashCd, stealing: y.stealing, canSteal: y.canSteal, canCrack: y.canCrack, spotted: y.spotted,
       coins: y.coins, smokes: y.smokes, stunned: y.stunned, hidden: y.hidden, batonCd: y.batonCd, bonkTarget: y.bonkTarget, hideLeft: y.hideLeft, canHide: y.canHide, canSearch: y.canSearch,
       searchProgress: y.searchProgress, power: y.power, powerCd: y.powerCd, corrupt: y.corrupt,
       accomplice: y.accomplice, moving: y.path.length > 0,

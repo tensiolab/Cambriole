@@ -43,7 +43,7 @@ function nearMisses(film, map) {
 
 function highlights(film, map, star) {
   const name = (id) => film.guards.find((g) => g.id === id)?.name ?? "Un garde";
-  let stolen = 0;
+  let stolen = 0, locks = 0;
   const told = film.events.flatMap((e) => {
     if (e.k === "steal") {
       const vedette = star && Math.floor(e.x) === star.x && Math.floor(e.y) === star.y;
@@ -51,6 +51,7 @@ function highlights(film, map, star) {
       stolen++;
       return [{ at: e.at, text, sound: "stolen" }];
     }
+    if (e.k === "vault") return [{ at: e.at, text: ++locks < (map.vault?.locks ?? 3) ? `Clac ! Verrou n° ${locks} du coffre-fort` : "Le coffre-fort est ouvert !", sound: "vault" }];
     if (e.k === "bonk") return [{ at: e.at, text: `BONK ! Bonne nuit, ${name(e.who)}.`, sound: "bonk" }];
     if (e.k === "smoke") return [{ at: e.at, text: `${name(e.who)} le tenait presque…`, sound: "smoke" }];
     if (e.k === "coin") return [{ at: e.at, text: "Une pièce pour brouiller les pistes" }];
@@ -110,6 +111,7 @@ export function createFilm(film, { map, arts, openExits, star }) {
             return { ...g, x: mix(n), y: mix(n + 1), fx, fy, flash: !!(s & FLASH), stunned: !!(s & STUNNED), knocked: !!(s & KNOCKED) };
           }),
           star,
+          vault: map.vault ? { opened: events.filter((e) => e.k === "vault" && e.at <= i).length, locks: map.vault.locks } : null,
           arts: arts.map((o) => ({ ...o, stolen: events.some((e) => e.k === "steal" && e.at <= i && Math.floor(e.x) === o.x && Math.floor(e.y) === o.y) })),
           openExits: events.some((e) => e.k === "alarm" && e.at <= i) ? openExits : [],
           locks: recent("lock", i, 9),
