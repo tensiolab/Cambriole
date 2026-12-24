@@ -3,8 +3,8 @@
 // sur un autre serveur, ou la porter plus tard vers un autre moteur.
 
 import { Film, FilmEvent, SEEN, THIEF, GUARD } from "./film";
-import { MAPS, parseMap, ParsedMap, Tile } from "./maps";
-import { clearLine, followLine, lineOfSight, nearestWalkable, Point } from "./path";
+import { MAPS, openVault, parseMap, ParsedMap, Tile } from "./maps";
+import { clearLine, findPath, followLine, lineOfSight, nearestWalkable, Point } from "./path";
 import { newRecord, podium, PodiumRow, POINTS, Record as ScoreRecord } from "./scores";
 
 export const CONFIG = {
@@ -79,6 +79,11 @@ export const CONFIG = {
   batonCooldown: 25,
   batonReveal: 1.5,
   bonkLife: 1.5,
+
+  // Coffre-fort : plusieurs verrous. Chacun fait du bruit en cédant, et reste ouvert si le voleur s'enfuit.
+  vaultLocks: 3,
+  vaultLockSeconds: 3,
+  vaultRange: 1.5,
 
   alarmSeconds: 45, // temps restant au plus quand l'alarme sonne
   // Manche d'essai : courte, sans points ni capture, avec des actions qui se rechargent vite
@@ -198,6 +203,8 @@ export class Game {
   openExits: Tile[] = [];
   /** Numéro de l'œuvre vedette, qui rapporte le double. */
   star = 0;
+  /** Verrous déjà ouverts sur la porte du coffre-fort. */
+  vaultOpened = 0;
   /** Manche d'essai : on découvre les boutons, rien ne compte. */
   practice = false;
   /** Enregistrement de la dernière vraie manche, pour la reconstitution à la télé. */
@@ -312,6 +319,7 @@ export class Game {
     for (const p of ps) this.record(p.id);
 
     this.map = map;
+    this.vaultOpened = 0;
     this.thiefId = thief.id;
     this.alarm = false;
     this.openExits = [];
@@ -377,7 +385,9 @@ export class Game {
         : null;
     // Avec un complice, le voleur affronte un garde de moins : il a moins de fumigènes.
     if (this.corruptId) this.actors.get(thief.id)!.smokesLeft = this.smokesFor(guards.length - 1);
-    this.star = Math.floor(this.rng() * this.arts.length);
+    // L'œuvre vedette : celle du coffre-fort s'il y en a un, sinon au hasard
+    const locked = map.vault ? map.arts.findIndex((a) => !findPath(map, thiefSpawn, a)) : -1;
+    this.star = locked >= 0 ? locked : Math.floor(this.rng() * this.arts.length);
     this.film = {
       step: CONFIG.trailInterval,
       guards: guards.map((p) => ({ id: p.id, name: p.name, color: p.color, power: this.actors.get(p.id)!.power, ally: p.id === this.corruptId })),
@@ -417,7 +427,7 @@ export class Game {
         a.wantsRun = a.role === "thief" && !!cmd.on;
         break;
       case "stealStart": {
-        if (a.role !== "thief" || a.hidden || !this.artInReach(a)) return;
+        if (a.role !== "thief" || a.hidden || !(this.artInReach(a) || this.vaultInReach(a))) return;
         a.path = [];
         a.stealing = true;
         a.stealProgress = 0;
@@ -615,6 +625,27 @@ export class Game {
     return this.arts.find((art) => !art.stolen && Math.hypot(art.x + 0.5 - a.x, art.y + 0.5 - a.y) <= CONFIG.stealRange);
   }
 
+  /** La porte du coffre est à portée de main, et il reste des verrous. */
+  private vaultInReach(a: Actor) {
+    const v = this.map!.vault;
+    if (!v || this.alarm || this.vaultOpened >= CONFIG.vaultLocks) return false;
+    const below = a.y - (v.y + v.h);
+    return below > 0 && Math.hypot(v.x + 0.5 - a.x, below) <= CONFIG.vaultRange;
+  }
+
+  /** Le voleur garde le doigt appuyé devant la porte : un verrou après l'autre. */
+  private crackVault(thief: Actor, dt: number) {
+    thief.stealProgress += dt;
+    if (thief.stealProgress < CONFIG.vaultLockSeconds) return;
+    const v = this.map!.vault!;
+    thief.stealProgress = 0;
+    this.vaultOpened++;
+    this.shoot("vault", v.x + 0.5, v.y + v.h);
+    if (this.vaultOpened < CONFIG.vaultLocks) return;
+    this.cancelSteal(thief);
+    this.map = openVault(this.map!);
+  }
+
   private face(a: Actor, dx: number, dy: number) {
     const d = Math.hypot(dx, dy);
     if (d > 1e-6) {
@@ -650,7 +681,8 @@ export class Game {
     // Vol en cours
     if (thief.stealing) {
       const art = this.artInReach(thief);
-      if (!art) this.cancelSteal(thief);
+      if (!art && this.vaultInReach(thief)) this.crackVault(thief, dt);
+      else if (!art) this.cancelSteal(thief);
       else {
         thief.stealProgress += dt;
         if (thief.stealProgress >= CONFIG.stealSeconds) {
@@ -882,8 +914,8 @@ export class Game {
 
   mapInfo() {
     if (!this.map) return null;
-    const { id, name, w, h, rows, doors, closets, cameras, passages, note } = this.map;
-    return { id, name, note, w, h, rows, doors, closets, cameras, passages };
+    const { id, name, w, h, rows, doors, closets, cameras, passages, vault, note } = this.map;
+    return { id, name, note, w, h, rows, doors, closets, cameras, passages, vault };
   }
 
   lobbyView(code: string) {
@@ -911,6 +943,7 @@ export class Game {
       timeLeft: Math.max(0, Math.ceil(this.timeLeft)),
       arts: this.arts,
       star: this.star,
+      vault: this.map?.vault ? { opened: this.vaultOpened, locks: CONFIG.vaultLocks } : null,
       practice: this.practice,
       artsNeeded: this.artsNeeded(),
       exitOpen: this.alarm,
@@ -962,8 +995,9 @@ export class Game {
       flashCd: Math.ceil(a.flashCd),
       flashLeft: a.flashLeft,
       stealing: a.stealing,
-      stealProgress: a.stealProgress / CONFIG.stealSeconds,
+      stealProgress: a.stealProgress / (this.artInReach(a) ? CONFIG.stealSeconds : CONFIG.vaultLockSeconds),
       canSteal: a.role === "thief" && !!this.artInReach(a),
+      canCrack: a.role === "thief" && !a.hidden && !this.artInReach(a) && this.vaultInReach(a),
       running: a.wantsRun,
       path: a.path.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]),
       spotted: a.role === "thief" && this.thiefVisibleFor > 0,

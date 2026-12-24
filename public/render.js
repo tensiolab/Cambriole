@@ -51,11 +51,20 @@ const THEMES = {
     portes: ["chateau-fermee", "chateau-ouverte"], bois: ["#7a5236", "#5c4238", "#5e3d28", "#46322d"],
     objets: ["calice", "heaume", "epee", "coffre", "sceptre", "bouclier"],
   },
+  // Décor provisoire, en attendant ses propres images
+  banque: {
+    sol: "parquet", chaleur: "#9dbb9a", hall: "marbre", mur: "mur", panneau: 432 / 232,
+    salles: ["#f0d2a8", "#e6c49a", "#f3dcb4"],
+    portes: ["porte-fermee", "porte-ouverte"], bois: ["#7a4630", "#5a3a36", "#c79a4a", "#8d7048"],
+    objets: ["vase", "horloge", "couronne", "coffre", "oeuf"], butin: true, colonnes: true,
+  },
 };
 const theme = (map) => THEMES[map?.id] ?? MUSEE;
 const LIEUX = [MUSEE, ...Object.values(THEMES)];
-/** Image de l'œuvre numéro i : un objet précieux ou un tableau, en alternance. */
-export const imageOeuvre = (i, map) => (i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
+/** Un objet se pose sur un socle, un tableau sur un chevalet. */
+const estObjet = (i, map) => theme(map).butin || i % 2 === 1;
+/** Image de l'œuvre numéro i : un objet précieux ou un tableau, en alternance ; à la banque, seulement du butin. */
+export const imageOeuvre = (i, map) => (theme(map).butin ? `objet-${theme(map).objets[i % theme(map).objets.length]}` : i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
 const DECOR = [...LIEUX.flatMap((l) => [l.sol, l.hall, l.mur]), ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
 const ACCESSOIRES = ["objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
@@ -149,6 +158,22 @@ function reperer(map) {
   return { id, hall: tailles.indexOf(Math.max(...tailles)) };
 }
 
+/** La carte telle qu'elle est en ce moment : porte du coffre-fort fermée, ou ouverte. */
+const versions = new WeakMap();
+function carteActuelle(map, state) {
+  if (!map?.vault) return map;
+  if (!versions.has(map)) {
+    const { x, y, h } = map.vault;
+    versions.set(map, ["#", "."].map((c) => ({ ...map, rows: map.rows.map((r, v) => (v >= y && v < y + h ? r.slice(0, x) + c + r.slice(x + 1) : r)) })));
+  }
+  return versions.get(map)[coffreOuvert(state) ? 1 : 0];
+}
+const coffreOuvert = (state) => !!state?.vault && state.vault.opened >= state.vault.locks;
+
+/** Colonne du grand hall : un mur d'une seule case, là où le lieu en a. */
+const estColonne = (map, x, y) =>
+  !!theme(map).colonnes && x > 0 && y > 0 && estMur(map, x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => !estMur(map, x + dx, y + dy));
+
 function peindre(map, s, trait, nuit, vitres) {
   const c = document.createElement("canvas");
   c.width = Math.ceil((map.w + 2 * MARGE) * s);
@@ -161,7 +186,7 @@ function peindre(map, s, trait, nuit, vitres) {
   const lieu = theme(map);
   const salle = (x, y) => lieu.salles[Math.max(0, id[y]?.[x] ?? 0) % lieu.salles.length];
   const mur = (x, y) => estMur(map, x, y);
-  const face = (x, y) => mur(x, y) && y >= 0 && y + 1 < map.h && !mur(x, y + 1);
+  const face = (x, y) => mur(x, y) && !estColonne(map, x, y) && y >= 0 && y + 1 < map.h && !mur(x, y + 1);
   const rect = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
   const ligne = (pts, l = trait, col = ENCRE) => {
     g.strokeStyle = col;
@@ -240,7 +265,7 @@ function peindre(map, s, trait, nuit, vitres) {
   }
 
   // Dessus des murs, presque noir
-  cases((x, y) => mur(x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
+  cases((x, y) => mur(x, y) && !estColonne(map, x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
 
   // Faces des murs : boiseries à moulures, d'un seul tenant sur chaque pan
   const boiserie = image(lieu.mur);
@@ -288,8 +313,22 @@ function peindre(map, s, trait, nuit, vitres) {
     }
   });
 
+  // Colonnes de marbre : le socle, le fût cannelé, puis le chapiteau vu un peu d'en haut
+  cases((x, y) => {
+    if (!estColonne(map, x, y)) return;
+    const bloc = (X, Y, w, h, f) => { rect(x + X, y + Y, w, h, f); g.strokeStyle = ENCRE; g.lineWidth = trait; g.strokeRect(x + X, y + Y, w, h); };
+    bloc(0, 0.76, 1, 0.24, "#cbb994");
+    bloc(0.13, 0.2, 0.74, 0.56, "#efe4c8");
+    rect(x + 0.62, y + 0.22, 0.23, 0.52, "#cbb994");
+    for (const u of [0.3, 0.46, 0.62]) ligne([[x + u, y + 0.28], [x + u, y + 0.74]], trait * 0.6, "#a8946c");
+    bloc(0.13, 0.7, 0.74, 0.08, "#e0b04a");
+    bloc(0, 0.12, 1, 0.16, "#e0b04a");
+    bloc(0, -0.1, 1, 0.24, "#efe4c8");
+  });
+
   // Contours
   cases((x, y) => {
+    if (estColonne(map, x, y)) return;
     if (!mur(x, y)) {
       if (y > 0 && mur(x, y - 1)) ligne([[x, y], [x + 1, y]]);
       if (y + 1 < map.h && mur(x, y + 1)) ligne([[x, y + 1], [x + 1, y + 1]]);
@@ -463,6 +502,8 @@ export function createRenderer(canvas) {
     canvas.height = Math.round(r.height * dpr);
   }
 
+  let clac = null; // dernier verrou du coffre ouvert sous nos yeux : { opened, at }
+
   let net = false; // au replay, les positions sont déjà fluides
   function smooth(id, x, y, dt) {
     let p = shown.get(id);
@@ -564,7 +605,7 @@ export function createRenderer(canvas) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
 
-    const { map, state, config, youId } = opts;
+    const { state, config, youId } = opts, map = carteActuelle(opts.map, state);
     const W = canvas.width;
     const H = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -636,7 +677,7 @@ export function createRenderer(canvas) {
 
     state?.arts.forEach((a, i) => {
       const h = Math.max(1.75, (26 * dpr) / s), cx = a.x + 0.5, bas = a.y + 0.55;
-      if (i === state.star && !a.stolen) vedettes.push([cx, bas - h - (i % 2 ? 0.5 : 0.1)]);
+      if (i === state.star && !a.stolen) vedettes.push([cx, bas - h - (estObjet(i, map) ? 0.5 : 0.1)]);
       const vole = (y, taille) => {
         ctx.save();
         ctx.translate(cx, y);
@@ -644,8 +685,8 @@ export function createRenderer(canvas) {
         contourTexte("VOLÉ !", 0, 0, taille, "#e8553f");
         ctx.restore();
       };
-      // Une œuvre sur deux est un objet précieux, sur un socle de marbre
-      if (i % 2) {
+      // Objet précieux, sur un socle de marbre
+      if (estObjet(i, map)) {
         scene.push({ y: a.y + 0.7, f() {
           const u = h / 1.75, haut = a.y + 0.92 - 0.62 * u;
           for (const [w, y, k, f] of [
@@ -707,6 +748,22 @@ export function createRenderer(canvas) {
       }
       if (prete(image("objet-bouclier"))) poser("objet-bouclier", image("objet-bouclier"), x + 0.5, y + 0.88, 0.5, false);
     } });
+
+    // Porte du coffre-fort
+    if (map.vault && state?.vault) {
+      const { opened } = state.vault;
+      if (!clac || clac.map !== opts.map || opened < clac.opened) clac = { map: opts.map, opened, at: -Infinity };
+      else if (opened > clac.opened) clac = { map: opts.map, opened, at: now };
+      scene.push({ y: map.vault.y + map.vault.h - 0.02, f: () => porteCoffre(map.vault, state.vault, trait, now) });
+      const age = (now - clac.at) / 1000;
+      if (age < 1.6) alertes.push(() => {
+        const k = Math.max(1, (22 * dpr) / s) * Math.min(1, 0.5 + age * 6), x = map.vault.x + 0.5, y = map.vault.y - 0.6;
+        ctx.globalAlpha = Math.min(1, (1.6 - age) * 3);
+        eclat(x, y, 2.3 * k, 1.05 * k, "#ff5a4a", trait * 1.5);
+        contourTexte(coffreOuvert(state) ? "OUVERT !" : "CLAC !", x, y + 0.3 * k, 0.85 * k, "#ffe14d");
+        ctx.globalAlpha = 1;
+      });
+    }
 
     // Placards, caméras et grilles
     const accessoire = (nom, x, bas, h, tri) => scene.push({ y: tri, f: () => prete(image(nom)) && poser(nom, image(nom), x, bas, h, false, 0, 1) });
@@ -1091,6 +1148,50 @@ export function createRenderer(canvas) {
     const k = Math.max(0.7, (15 * dpr) / layout.s);
     const ty = cote[0] ? y - 0.15 : cote[1] > 0 ? y - 0.15 : 1 + k * 0.9;
     contourTexte("SORTIE", Math.min(map.w - k * 1.7, Math.max(k * 1.7, x + 0.5)), ty, k, "#7dea98");
+  }
+
+  /**
+   * Porte ronde du coffre-fort, de face dans son mur épais, avec un voyant par verrou.
+   * Ouverte, elle est rabattue contre le mur, à droite du passage.
+   */
+  function porteCoffre({ x, y, h }, { opened, locks }, trait, now) {
+    const c = (clair, fonce) => (sombre ? fonce : clair), ouverte = opened >= locks;
+    const bas = y + h, haut = bas - Math.min(h, 2) + 0.2, r = (bas - haut) / 2 - 0.08;
+    ctx.strokeStyle = ENCRE;
+    ctx.lineWidth = trait;
+    const boite = (X, Y, w, k, f) => { ctx.fillStyle = f; ctx.fillRect(X, Y, w, k); ctx.strokeRect(X, Y, w, k); };
+    const disque = (X, Y, R, f) => { ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill(); ctx.stroke(); };
+    const acier = c("#93a0ab", "#646a82"), clair = c("#c3ccd2", "#868ba0"), laiton = c("#e0b04a", "#98794a");
+    // Façade d'acier
+    if (ouverte) for (const X of [x - 1, x + 1]) boite(X, haut, X < x ? 1 : 2.1, bas - haut, acier);
+    else boite(x - 1, haut, 3, bas - haut, acier);
+    const cx = ouverte ? x + 2.05 : x + 0.5, cy = (haut + bas) / 2;
+    disque(cx, cy, r, laiton);
+    disque(cx, cy, r * 0.9, clair);
+    disque(cx, cy, r * 0.66, acier);
+    for (let i = 0; i < 12; i++) disque(cx + Math.cos((i * Math.PI) / 6) * r * 0.78, cy + Math.sin((i * Math.PI) / 6) * r * 0.78, r * 0.055, laiton);
+    // Le volant tourne un peu à chaque verrou
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(opened * 0.7 + Math.max(0, 1 - (now - (clac?.at ?? 0)) / 500) * 2);
+    for (const [l, col] of [[trait * 4, ENCRE], [trait * 2, laiton]]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = l;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.moveTo(-Math.cos(a) * r * 0.52, -Math.sin(a) * r * 0.52);
+        ctx.lineTo(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52);
+      }
+      ctx.moveTo(r * 0.36, 0);
+      ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = ENCRE;
+    ctx.lineWidth = trait;
+    // Un voyant par verrou : rouge, puis vert
+    for (let i = 0; i < locks; i++) disque(x - 0.76, cy + (i - (locks - 1) / 2) * 0.42, 0.13, i < opened ? "#7dea98" : c("#e8553f", "#b03c3a"));
   }
 
   /** Nom du garde, dans un petit cartouche. */

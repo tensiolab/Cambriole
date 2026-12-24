@@ -7,6 +7,8 @@
 //   C  placard où le voleur peut se cacher
 //   V  caméra de surveillance
 //   P  passage secret derrière une tapisserie, dans un mur horizontal : seul le voleur peut y passer
+//   F  porte de coffre-fort, dans un mur horizontal : un mur pour tous, jusqu'à ce que le voleur l'ouvre
+//      (deux F l'un sur l'autre dans un mur épais ; l'œuvre enfermée derrière est toujours la vedette)
 //      (C et V s'adossent à un mur : la case au-dessus est toujours un #)
 // D, C, V et P se traversent comme du sol. Les écrans les reçoivent dans des listes à part.
 
@@ -39,6 +41,12 @@ export interface ParsedMap {
   closets: Tile[];
   cameras: Tile[];
   passages: Tile[];
+  vault: Vault | null;
+}
+
+/** Porte de coffre-fort : `h` cases d'épaisseur à partir de (x, y). On l'ouvre par le bas. */
+export interface Vault extends Tile {
+  h: number;
 }
 
 export const MAPS: MapDef[] = [
@@ -119,6 +127,33 @@ export const MAPS: MapDef[] = [
       "################E################",
     ],
   },
+  {
+    // Un grand hall à colonnes sur toute la hauteur, et une salle des coffres dont on fait le tour
+    id: "banque",
+    name: "Banque Beaumarchais",
+    note: "La vedette est dans la salle des coffres : sa grande porte est lente et bruyante à ouvrir.",
+    rows: [
+      "#################################",
+      "#C..V.....C#......V......#C.....#",
+      "#..........D.............#...A..#",
+      "#..#...#...#.............D......#",
+      "#......#...#..#########..#.T....#",
+      "#......#...#..#.......#..#......#",
+      "#..#.......#..#.......#..###D####",
+      "#......#..A#..#.......#..#C..V..#",
+      "#......#...#..#...A...#..#......#",
+      "E..#...#...D..#.......#..D......E",
+      "#......#...#..#.......#..#..G...#",
+      "#......#...#..#.......#..####D###",
+      "#..#.......#..####F####..#C....C#",
+      "#......#...#..####F####G.#......#",
+      "#.T....#...#...V......C..#...A..#",
+      "#..#...#...D.............D......#",
+      "#....A.....#......G......#.T....#",
+      "#..........#.............#......#",
+      "#################E###############",
+    ],
+  },
 ];
 
 export function parseMap(def: MapDef): ParsedMap {
@@ -132,6 +167,7 @@ export function parseMap(def: MapDef): ParsedMap {
   const cameras: Tile[] = [];
   const passages: Tile[] = [];
   const thiefSpawns: Tile[] = [];
+  let vault: Vault | null = null;
 
   def.rows.forEach((row, y) => {
     if (row.length !== w) throw new Error(`${def.id}: ligne ${y} de longueur ${row.length}, attendu ${w}`);
@@ -144,6 +180,10 @@ export function parseMap(def: MapDef): ParsedMap {
       else if (c === "C") closets.push({ x, y });
       else if (c === "V") cameras.push({ x, y });
       else if (c === "P") passages.push({ x, y });
+      else if (c === "F") {
+        if (vault && (vault.x !== x || vault.y + vault.h !== y)) throw new Error(`${def.id}: une seule porte de coffre par carte (${x}, ${y})`);
+        vault = { x, y: vault?.y ?? y, h: (vault?.h ?? 0) + 1 };
+      }
       else if (c !== "#" && c !== ".") throw new Error(`${def.id}: caractère inconnu '${c}'`);
     });
   });
@@ -157,8 +197,15 @@ export function parseMap(def: MapDef): ParsedMap {
   if (guardSpawns.length === 0) throw new Error(`${def.id}: pas de départ garde`);
   if (arts.length === 0) throw new Error(`${def.id}: pas d'œuvre`);
 
-  const rows = def.rows.map((r) => r.replace(/[DCVP]/g, "."));
-  return { id: def.id, name: def.name, note: def.note, w, h, rows, arts, exits, thiefSpawns, guardSpawns, doors, closets, cameras, passages };
+  const rows = def.rows.map((r) => r.replace(/[DCVP]/g, ".").replace(/F/g, "#"));
+  return { id: def.id, name: def.name, note: def.note, w, h, rows, arts, exits, thiefSpawns, guardSpawns, doors, closets, cameras, passages, vault };
+}
+
+/** La même carte, porte du coffre ouverte. */
+export function openVault(map: ParsedMap): ParsedMap {
+  const v = map.vault;
+  if (!v) return map;
+  return { ...map, rows: map.rows.map((r, y) => (y >= v.y && y < v.y + v.h ? `${r.slice(0, v.x)}.${r.slice(v.x + 1)}` : r)) };
 }
 
 export function isWalkable(map: ParsedMap, x: number, y: number): boolean {

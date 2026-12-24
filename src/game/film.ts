@@ -1,7 +1,7 @@
 // Enregistrement d'une manche, envoyé à la télé quand elle est finie : public/film.js en tire la reconstitution.
 
 export interface FilmEvent {
-  k: "steal" | "alarm" | "bonk" | "smoke" | "coin" | "lock" | "camera" | "empty";
+  k: "steal" | "alarm" | "bonk" | "smoke" | "coin" | "lock" | "camera" | "empty" | "vault";
   at: number; // indice de l'image
   x: number;
   y: number;
