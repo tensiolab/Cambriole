@@ -67,7 +67,7 @@ const estObjet = (i, map) => theme(map).butin || i % 2 === 1;
 export const imageOeuvre = (i, map) => (theme(map).butin ? `objet-${theme(map).objets[i % theme(map).objets.length]}` : i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
 const DECOR = [...LIEUX.flatMap((l) => [l.sol, l.hall, l.mur]), ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["coffre-porte", "coffre-volant", "objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+const ACCESSOIRES = ["colonne", "coffre-porte", "coffre-volant", "objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
 for (const n of [...DECOR, ...ACCESSOIRES, ...LIEUX.flatMap((l) => l.objets.map((o) => `objet-${o}`)), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
@@ -772,29 +772,13 @@ export function createRenderer(canvas) {
       if (prete(image("objet-bouclier"))) poser("objet-bouclier", image("objet-bouclier"), x + 0.5, y + 0.88, 0.5, false);
     } });
 
-    // Colonnes de marbre : le socle, le fût cannelé, puis le chapiteau
-    map.rows.forEach((ligne, y) => [...ligne].forEach((_, x) => {
+    // Colonnes de marbre
+    if (prete(image("colonne"))) map.rows.forEach((ligne, y) => [...ligne].forEach((_, x) => {
       if (!estColonne(map, x, y)) return;
       scene.push({ y: y + 0.95, f() {
-        const pierre = aplat("#efe4c8", "#a29aa0"), ombre = aplat("#c9b78f", "#81767f"), or = aplat("#e0b04a", "#98794a");
         ctx.fillStyle = "rgba(14,10,24,0.45)";
         ctx.fillRect(x + 0.95, y + 0.62, 0.35, 0.36);
-        for (const [X, Y, w, h, f] of [
-          [0.06, 0.7, 0.88, 0.28, ombre], [0.12, 0.6, 0.76, 0.14, pierre], // socle
-          [0.2, -0.42, 0.6, 1.04, pierre], // fût
-          [0.14, -0.5, 0.72, 0.12, or], [0.02, -0.72, 0.96, 0.24, pierre], // chapiteau
-        ]) {
-          ctx.fillStyle = f;
-          ctx.fillRect(x + X, y + Y, w, h);
-          if (h > 1) { ctx.fillStyle = ombre; ctx.fillRect(x + 0.6, y + Y, 0.2, h); }
-          ctx.strokeStyle = ENCRE;
-          ctx.lineWidth = trait;
-          ctx.strokeRect(x + X, y + Y, w, h);
-        }
-        ctx.strokeStyle = ombre;
-        ctx.beginPath();
-        for (const u of [0.34, 0.47]) { ctx.moveTo(x + u, y - 0.34); ctx.lineTo(x + u, y + 0.55); }
-        ctx.stroke();
+        poser("colonne", image("colonne"), x + 0.5, y + 1, 2.1, false);
       } });
     }));
 
