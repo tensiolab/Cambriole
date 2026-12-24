@@ -25,14 +25,33 @@ npm run deploy
 Ou, mieux à long terme : dans le tableau de bord Cloudflare, **Workers & Pages → Créer → Importer un dépôt Git**,
 choisis ce dépôt. Chaque push sur `main` redéploie automatiquement.
 
-## Règles du prototype
+## Règles
 
-- **Voleur** : touche la carte pour marcher, touche deux fois pour courir (plus rapide, mais fait des ondes de bruit à la télé).
-  Garde le bouton « Voler » appuyé 3 s près d'une œuvre. Vole les 3 œuvres puis sors par la porte verte.
-- **Gardes** : touche la carte pour te déplacer. Ta lampe éclaire loin pendant 2,5 s, puis recharge 7 s.
-  Le voleur apparaît à la télé quand un garde le voit (cône de vision, lampe, ou tout près). Touche-le pour le capturer.
-- L'aube arrive après 4 minutes : les gardes gagnent.
-- À la fin, la télé rejoue le vrai chemin du voleur. Le voleur change à chaque manche.
+De 2 à 8 joueurs : un voleur, les autres sont gardes. Chacun **dessine son chemin avec le doigt**.
+
+- **But du voleur** : voler 3 des 5 œuvres (2 à partir de 7 joueurs), puis fuir par une sortie verte.
+- **But des gardes** : toucher le voleur, ou tenir 4 minutes jusqu'à l'aube.
+
+Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit. Il dispose de :
+
+| Bouton | Effet |
+| --- | --- |
+| Voler | Rester appuyé 3 s près d'une œuvre |
+| Courir | Presque deux fois plus vite, mais fait des ondes de bruit à la télé |
+| Pièce (2) | Fait le même bruit qu'une course, à l'endroit choisi |
+| Se cacher | Dans un placard, 15 s au plus : seul un garde qui fouille peut le trouver |
+| Matraque | Assomme 5 s un garde tout proche, puis 25 s de recharge. Le « BONK ! » montre le voleur à tout le monde |
+| Fumigène 💨 | Automatique : évite une capture. Il en a davantage quand il y a plus de gardes |
+
+Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
+
+- **Vidéo** : allume une caméra 3 s.
+- **Chien** : montre les traces du voleur autour du garde, vieilles d'au moins 2 s.
+- **Grille** : ferme un passage au voleur 9 s, les gardes passent quand même.
+
+À la dernière œuvre, **l'alarme sonne** : 45 s au plus, deux sorties tirées au sort s'ouvrent, et le bruit couvre les pas.
+Le **garde corrompu** (option de l'hôte, dès 5 joueurs) voit le voleur, gagne avec lui, et ne peut pas le capturer.
+Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les titres de la soirée.
 
 ## Organisation du code
 
@@ -40,7 +59,8 @@ choisis ce dépôt. Chaque push sur `main` redéploie automatiquement.
 src/game/      logique pure (aucun réseau) — portable vers un autre serveur ou moteur
   engine.ts    règles, simulation, ce que chaque écran a le droit de voir
   maps.ts      cartes en ASCII (facile d'en ajouter)
-  path.ts      A*, ligne de vue
+  path.ts      A*, ligne de vue, tracé au doigt qui glisse le long des murs
+  scores.ts    points, podium et titres
 src/room.ts    Durable Object = une salle : relie les WebSockets à la logique
 src/worker.ts  routes /api/new et /ws/:code, sert le dossier public/
 public/        tv.html (écran télé), index.html (manette), render.js (carte, lumières)
@@ -50,6 +70,7 @@ public/        tv.html (écran télé), index.html (manette), render.js (carte, 
   synth.js     tous les bruitages et la musique, fabriqués par le navigateur (aucun fichier audio)
   tv-sounds.js quels sons la télé joue, selon ce qu'elle affiche
   sound.js     déblocage du son, volumes et boutons
+sim/           joueurs simulés, pour régler l'équilibre : npm run sim
 test/          tests de la logique : npm test
 ```
 
@@ -63,7 +84,7 @@ Réglages (vitesses, durées, portées) : objet `CONFIG` au début de `src/game/
 Vieux musée d'art français, la nuit, en bande dessinée franco-belge. Les images de `public/images/` viennent de Midjourney,
 puis ont été découpées et mises à la même taille et aux mêmes couleurs. Les textes sont dans des cartouches.
 Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clair de lune) est assemblé
-à partir du plan de la carte : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
+à partir du plan de la carte (les fenêtres seulement sur les murs extérieurs) : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
 
 ## Sons et musique
 
@@ -75,10 +96,19 @@ Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clai
 ## Ajouter une carte
 
 Dans `src/game/maps.ts`, ajoute une entrée à `MAPS` : `#` mur, `.` sol, `A` œuvre,
-`E` sortie (sur un bord), `T` départ du voleur, `G` départs des gardes.
+`E` sorties (sur un bord), `T` départs possibles du voleur, `G` départs des gardes,
+`D` passage à grille, `C` placard, `V` caméra (`C` et `V` toujours avec un mur juste au-dessus).
 `npm test` vérifie que toutes les cases sont accessibles.
+
+## Simulations
+
+`npm run sim -- 100` fait jouer 100 manches par nombre de joueurs et affiche qui gagne.
+`npm run sim -- 50 guardSpeed=3,coins=3 court` essaie d'autres réglages de `CONFIG`.
+
+Chaque joueur simulé décide seulement avec ce que son téléphone et la télé affichent (`sim/perception.ts`),
+avec un temps de réaction, un doigt qui tremble, et des gardes qui se parlent à voix haute devant le voleur.
+Ces chiffres servent à comparer des réglages. Ils ne remplacent pas une vraie partie.
 
 ## Limites connues (prototype)
 
-- Pas encore de placards, de pièce à lancer ni de caméras.
 - Une salle reste en mémoire tant qu'au moins un écran est connecté.

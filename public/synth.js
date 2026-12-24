@@ -334,6 +334,36 @@ export function createSynth(ctx, { reverb = true, rng = Math.random } = {}) {
         tone(fxBus, t + 1.25 + i * 0.36, { f: i % 2 ? 488 : 435, dur: 0.42, vol: 0.2, type: "sawtooth", cut: 2600, attack: 0.02 });
       }
     },
+    smoke(t) {
+      duckMusic(t, 0.8, 0.3);
+      noise(fxBus, t, { f: 500, to: 3000, dur: 0.9, vol: 0.5, q: 0.5, attack: 0.02 });
+      tone(fxBus, t, { f: 200, to: 60, dur: 0.25, vol: 0.4 });
+    },
+    bonk(t) {
+      duckMusic(t, 0.6, 0.3);
+      noise(fxBus, t, { f: 900, dur: 0.05, vol: 0.5, q: 1 });
+      tone(fxBus, t, { f: 320, to: 110, dur: 0.22, vol: 0.5 });
+      // Les étoiles tournent
+      for (let i = 0; i < 6; i++) tone(fxBus, t + 0.25 + i * 0.11, { f: i % 2 ? 1760 : 2093, dur: 0.12, vol: 0.07, type: "triangle" });
+    },
+    gate(t) {
+      for (let i = 0; i < 5; i++) noise(fxBus, t + i * 0.05, { f: 2600 - i * 200, dur: 0.04, vol: 0.3, q: 5 });
+      for (const f of [220, 415, 690]) tone(fxBus, t + 0.28, { f, dur: 0.5, vol: 0.1, type: "triangle" });
+    },
+    camera(t) {
+      tone(fxBus, t, { f: 1500, dur: 0.06, vol: 0.12, type: "square", cut: 4000 });
+      tone(fxBus, t + 0.12, { f: 1500, dur: 0.06, vol: 0.12, type: "square", cut: 4000 });
+    },
+    dog(t) {
+      for (const d of [0, 0.24]) {
+        tone(fxBus, t + d, { f: 520, to: 230, dur: 0.13, vol: 0.32, type: "sawtooth", cut: 1800, attack: 0.01 });
+        noise(fxBus, t + d, { f: 1100, dur: 0.09, vol: 0.25, q: 1 });
+      }
+    },
+    closet(t) {
+      tone(fxBus, t, { f: 240, to: 420, dur: 0.35, vol: 0.1, type: "sawtooth", cut: 1500, attack: 0.05 });
+      noise(fxBus, t + 0.4, { f: 400, dur: 0.08, vol: 0.4 });
+    },
     lastSeconds(t) {
       tone(fxBus, t, { f: 1046, dur: 0.09, vol: 0.16, type: "square", cut: 4000 });
     },

@@ -2,7 +2,7 @@
 // Il ne fait que relier les WebSockets à la logique pure (src/game).
 
 import { DurableObject } from "cloudflare:workers";
-import { Command, Game } from "./game/engine";
+import { Command, COMMANDS, Game } from "./game/engine";
 
 interface Env {
   ROOMS: DurableObjectNamespace<Room>;
@@ -89,7 +89,12 @@ export class Room extends DurableObject<Env> {
       return;
     }
 
-    if (["move", "stealStart", "stealStop", "flash"].includes(msg.t)) {
+    if (msg.t === "corrupt") {
+      if (this.game.setCorrupt(info.pid, !!msg.on)) this.broadcastLobby();
+      return;
+    }
+
+    if (COMMANDS.includes(msg.t)) {
       this.game.command(info.pid, msg as Command);
       // Le prochain tick (≤ 100 ms) enverra le résultat.
     }

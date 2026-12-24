@@ -31,6 +31,15 @@ export function createTvSounds() {
         const fresh = state.noises.filter((n) => !known.has(noiseKey(n)));
         if (fresh.length) effects.push({ name: "steps", pan: ((fresh[0].x / width) * 2 - 1) * 0.7 });
 
+        // Tout ceci est affiché à la télé. Une pièce lancée sonne exprès comme des pas.
+        if (state.smokes.length > prev.smokes.length) effects.push({ name: "smoke" });
+        if (state.bonks.length > prev.bonks.length) effects.push({ name: "bonk" });
+        if (state.locks.length > prev.locks.length) effects.push({ name: "gate" });
+        if (state.cams.length > prev.cams.length) effects.push({ name: "camera" });
+        if (state.searched.length > prev.searched.length) effects.push({ name: "closet" });
+        const sniffing = (s) => s.guards.filter((g) => g.sniffing).length;
+        if (sniffing(state) > sniffing(prev)) effects.push({ name: "dog" });
+
         if (state.exitOpen && !prev.exitOpen) effects.push({ name: "exitOpen" });
         else if (stolen > stolenCount(prev)) effects.push({ name: "stolen" });
 

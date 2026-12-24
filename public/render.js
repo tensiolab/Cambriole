@@ -29,12 +29,20 @@ const PARQUET = 4; // cases couvertes par la texture du parquet et par celle du 
 const SALLES = ["#ffffff", "#f3cfc4", "#dcecc8", "#f7dba6"];
 const PANNEAU = 432 / 232; // proportions de la texture de mur
 
+/** Talents des gardes. */
+export const POWERS = {
+  camera: { image: "objet-camera", name: "Vidéo", tip: "Touche une caméra : elle montre sa zone 3 s." },
+  dog: { image: "chien", name: "Flair", tip: "Ton chien flaire les traces autour de toi." },
+  locksmith: { image: "objet-cle", name: "Grille", tip: "Touche un passage : sa grille bloque le voleur 9 s." },
+};
+
 // ---------- Images ----------
 
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
 const VUES = ["", "-face", "-dos"];
 const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-for (const n of [...DECOR, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
+const ACCESSOIRES = ["objet-armoire", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+for (const n of [...DECOR, ...ACCESSOIRES, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
 const reduites = new Map();
@@ -216,7 +224,7 @@ function peindre(map, s, trait, nuit, vitres) {
   cases((x, y) => {
     if (!face(x, y)) return;
     const h = y + 1 - FACE;
-    const vitre = vitres.some((f) => f.y === y + 1 && x >= f.x && x < f.x + 2);
+    const vitre = vitres.some((f) => f.cote === "haut" && f.y === y + 1 && x >= f.x && x < f.x + 2);
     if ((x * 7 + y * 5) % 8 === 0 && !vitre) {
       const i = image(`oeuvre-${1 + (((x >> 2) * 5 + y * 3) % NB_TABLEAUX)}`);
       if (prete(i)) {
@@ -279,44 +287,50 @@ const CARREAUX = [0, 0.45, 0.98, 1.43].map((x) => [x, 0.41]); // [décalage, lar
 const PENTE = 0.5; // la lune entre de biais, vers la droite
 
 /**
- * Fenêtres de la carte : { x, y, h }, avec y la première rangée de sol sous la fenêtre et h la longueur de sa tache de lune.
+ * Fenêtres de la carte : { x, y, h, cote }, avec (x, y) la première case de sol éclairée et h la longueur de la tache de lune.
+ * Seuls les murs extérieurs en ont : celui du haut (cote "haut") et celui de gauche ("gauche"), car la lune vient de là.
  * Une fenêtre n'existe que si sa lune tombe en entier sur le sol de la même salle, donc jamais l'une sans l'autre.
  */
 function fenetres(map) {
   const { id } = reperer(map);
-  const premiere = new Map(); // première rangée de chaque salle
-  id.forEach((l, y) => l.forEach((n) => n >= 0 && !premiere.has(n) && premiere.set(n, y)));
-  const libre = (x, y, n) => {
-    // Pas de fenêtre cachée derrière une œuvre
-    for (let Y = y; Y < y + 2; Y++) for (let X = x - 1; X < x + 3; X++) if (map.rows[Y]?.[X] === "A") return 0;
-    for (const h of [4.4, 3.4, 2.4]) {
+  const occupe = [...(map.closets ?? []), ...(map.cameras ?? [])];
+  /** Longueur de la tache qui tient dans la salle, ou 0. (u, v) : le long du mur, puis en s'en éloignant. */
+  const libre = (u, n, cote) => {
+    const salle = (U, V) => (cote === "haut" ? id[V]?.[U] : id[U]?.[V]);
+    const oeuvre = (U, V) => (cote === "haut" ? map.rows[V]?.[U] : map.rows[U]?.[V]) === "A";
+    // Pas de fenêtre cachée derrière une œuvre, une armoire ou une caméra
+    for (let V = 1; V < 3; V++) for (let U = u - 1; U < u + 3; U++) if (oeuvre(U, V)) return 0;
+    if (occupe.some((o) => (cote === "haut" ? o.y === 1 && o.x >= u && o.x < u + 2 : o.x === 1 && o.y >= u && o.y < u + 3))) return 0;
+    for (const h of [4.4, 3.4, 2.4, 2]) {
       let ok = true;
-      for (let Y = y; Y < y + h; Y++) {
-        const bas = Math.min(h, Y + 1 - y);
-        for (let X = x; X < x + 0.08 + FENETRE + bas * PENTE; X++) ok &&= id[Y]?.[X] === n;
-      }
+      for (let V = 1; V < 1 + h; V++) for (let U = u; U < u + 0.08 + FENETRE + Math.min(h, V) * PENTE; U++) ok &&= salle(U, V) === n;
       if (ok) return h;
     }
     return 0;
   };
   const liste = [];
-  for (const [n, y] of premiere) {
-    if (y === 0) continue;
-    for (let x = 0; x < map.w; x++) {
-      const pan = (X) => id[y][X] === n && estMur(map, X, y - 1);
-      if (!pan(x)) continue;
-      const x0 = x;
-      while (pan(x + 1)) x++;
-      const l = x - x0 + 1, combien = Math.max(1, Math.floor(l / 8));
+  for (const [cote, bout] of [["haut", map.w], ["gauche", map.h]]) {
+    const pan = (u) => {
+      const [x, y, X, Y] = cote === "haut" ? [u, 1, u, 0] : [1, u, 0, u];
+      return u < bout && map.rows[Y][X] === "#" && id[y][x] >= 0 ? id[y][x] : -1;
+    };
+    for (let u = 0; u < bout; u++) {
+      const n = pan(u);
+      if (n < 0) continue;
+      const u0 = u;
+      while (pan(u + 1) === n) u++;
+      const l = u - u0 + 1, combien = Math.max(1, Math.floor(l / 5));
       for (let k = 0; k < combien; k++) {
         // La place la plus proche du premier tiers de chaque travée, dans la travée
-        const a = x0 + Math.round((l * k) / combien), b = x0 + Math.round((l * (k + 1)) / combien) - 2;
+        const a = u0 + Math.round((l * k) / combien), b = u0 + Math.round((l * (k + 1)) / combien) - 2;
         const ideal = a + (b - a) * 0.3;
         const places = Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i)
-          .map((X) => ({ x: X, y, h: libre(X, y, n) }))
+          .map((U) => ({ u: U, h: libre(U, n, cote) }))
           .filter((f) => f.h)
-          .sort((f, g) => g.h - f.h || Math.abs(f.x - ideal) - Math.abs(g.x - ideal));
-        if (places[0]) liste.push(places[0]);
+          // Deux taches de lune ne se croisent pas
+          .filter((f) => cote === "haut" || !liste.some((o) => o.cote === "haut" && id[1][o.x] === n && o.x < f.h + 2))
+          .sort((f, g) => g.h - f.h || Math.abs(f.u - ideal) - Math.abs(g.u - ideal));
+        if (places[0]) liste.push({ cote, h: places[0].h, x: cote === "haut" ? places[0].u : 1, y: cote === "haut" ? 1 : places[0].u });
       }
     }
   }
@@ -325,12 +339,22 @@ function fenetres(map) {
 
 /** Fenêtres peintes par-dessus la boiserie, carreaux éclairés par la lune. */
 function peindreFenetres(g, liste, trait) {
-  for (const { x, y } of liste) {
+  for (const { x, y, cote } of liste) {
+    g.strokeStyle = ENCRE;
+    g.lineWidth = trait;
+    if (cote === "gauche") {
+      // Vue de profil, dans l'épaisseur du mur
+      const a = y + 0.08;
+      g.fillStyle = "#2a3550";
+      g.fillRect(x - 0.34, a, 0.3, FENETRE);
+      g.strokeRect(x - 0.34, a, 0.3, FENETRE);
+      g.fillStyle = "#c4d8ec";
+      for (const [dy, w] of CARREAUX) g.fillRect(x - 0.27, a + dy + 0.03, 0.16, w - 0.04);
+      continue;
+    }
     const a = x + 0.08, haut = y - FACE + 0.03, h = FACE - 0.13;
     g.fillStyle = "#2a3550";
     g.fillRect(a, haut, FENETRE, h);
-    g.strokeStyle = ENCRE;
-    g.lineWidth = trait;
     g.strokeRect(a, haut, FENETRE, h);
     for (const [dx, w] of CARREAUX)
       for (let j = 0; j < 3; j++) {
@@ -343,14 +367,19 @@ function peindreFenetres(g, liste, trait) {
 /** Taches de lune : chaque carreau, projeté au sol depuis le pied de sa fenêtre. */
 function lune(liste) {
   const t = new Path2D();
-  for (const { x, y, h } of liste)
-    for (const [dx, w] of CARREAUX)
+  for (const { x, y, h, cote } of liste) {
+    // (u, v) : le long du mur, puis en s'en éloignant
+    const point = (u, v) => (cote === "haut" ? [x + u, y + v] : [x + v, y + u]);
+    for (const [du, w] of CARREAUX)
       for (let j = 0; j < 3; j++) {
-        const a = x + 0.08 + dx, d = (j * h) / 3, f = d + h / 3 - 0.09;
-        t.moveTo(a + d * PENTE, y + d); t.lineTo(a + w + d * PENTE, y + d);
-        t.lineTo(a + w + f * PENTE, y + f); t.lineTo(a + f * PENTE, y + f);
+        const a = 0.08 + du, d = (j * h) / 3, f = d + h / 3 - 0.09;
+        t.moveTo(...point(a + d * PENTE, d));
+        t.lineTo(...point(a + w + d * PENTE, d));
+        t.lineTo(...point(a + w + f * PENTE, f));
+        t.lineTo(...point(a + f * PENTE, f));
         t.closePath();
       }
+  }
   return t;
 }
 
@@ -379,6 +408,7 @@ export function createRenderer(canvas) {
   const shown = new Map(); // positions lissées par entité
   let last = performance.now();
   let layout = { s: 1, ox: 0, oy: 0 };
+  const decors = new Map(); // un décor peint par taille de case : plan entier, vue rapprochée, visée
   let decor = null; // { map, s, chargees, jour, nuit, lune }
 
   function resize() {
@@ -455,7 +485,34 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  /** opts: { map, state, config, youId, thiefIsYou, showNames, trail, trailProgress } */
+  /** Tout ce que voit une caméra, arrêté par les murs. */
+  function champCamera(map, c, range) {
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const dx = Math.cos((i * Math.PI) / 45), dy = Math.sin((i * Math.PI) / 45);
+      const d = rayon(map, c.x + 0.5, c.y + 0.5, dx, dy, range);
+      ctx.lineTo(c.x + 0.5 + dx * d, c.y + 0.5 + dy * d);
+    }
+    ctx.closePath();
+  }
+
+  function cible(x, y, now, trait) {
+    for (const [l, col] of [[trait * 5, ENCRE], [trait * 2.6, "#ffe14d"]]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = l;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.8 + 0.12 * Math.sin(now / 180), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  /** Taille d'une case en pixels de page si tout le plan est affiché. */
+  const wholeTile = (map) => Math.min(canvas.clientWidth / map.w, canvas.clientHeight / map.h);
+
+  /**
+   * opts: { map, state, config, youId, thiefIsYou, showNames, trail, trailProgress, coins,
+   *         focus: {x, y, size} (vue rapprochée), path (trait du joueur), aim: "coin" | "camera" | "locksmith" }
+   */
   function draw(opts) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -469,15 +526,23 @@ export function createRenderer(canvas) {
     if (!map || !W || !H) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const s = Math.min(W / (map.w + 2 * MARGE), H / (map.h + 2 * MARGE));
-    const ox = Math.round((W - s * map.w) / 2);
-    const oy = Math.round((H - s * map.h) / 2);
+    const entier = Math.min(W / (map.w + 2 * MARGE), H / (map.h + 2 * MARGE));
+    const vise = opts.focus;
+    const s = vise ? Math.max(entier, Math.min(W, H) / vise.size) : entier;
+    // La vue rapprochée suit le joueur sans dépasser les bords du plan
+    const placer = (ecranPx, n, centre) =>
+      Math.round(n * s <= ecranPx ? (ecranPx - n * s) / 2 : Math.min(MARGE * s, Math.max(ecranPx - (n + MARGE) * s, ecranPx / 2 - centre * s)));
+    const ox = placer(W, map.w, vise?.x ?? 0);
+    const oy = placer(H, map.h, vise?.y ?? 0);
     layout = { s, ox, oy };
     const trait = Math.max(0.045, (1.1 * dpr) / s);
     const chargees = DECOR.filter((n) => prete(image(n))).length;
-    if (!decor || decor.map !== map || decor.s !== s || decor.chargees !== chargees) {
+    decor = decors.get(s);
+    if (!decor || decor.map !== map || decor.chargees !== chargees) {
       const vitres = fenetres(map);
       decor = { map, s, chargees, jour: peindre(map, s, trait, false, vitres), nuit: peindre(map, s, trait, true, vitres), lune: lune(vitres) };
+      if (decors.size > 3) decors.clear();
+      decors.set(s, decor);
     }
     const fond = (c) => ctx.drawImage(c, -MARGE, -MARGE, c.width / s, c.height / s);
     ctx.setTransform(s, 0, 0, s, ox, oy);
@@ -486,7 +551,8 @@ export function createRenderer(canvas) {
     const rejoue = opts.trail && opts.trail.length > 1;
     let sombre = !rejoue; // on compose la pénombre, ou la pleine lumière
     const gardes = (state?.guards ?? []).map((g) => ({ g, p: smooth(g.id, g.x, g.y, dt) }));
-    const lampes = !config || rejoue ? [] : gardes.flatMap(({ g, p }) => [
+    // Un garde étourdi ne voit rien : pas de lumière devant lui
+    const lampes = !config || rejoue ? [] : gardes.flatMap(({ g, p }) => g.stunned ? [] : [
       { g, p, range: config.passiveRange, half: config.passiveHalfAngle, force: 0.55, jaune: 0.06 },
       ...(g.flash ? [{ g, p, range: config.flashRange, half: config.flashHalfAngle, force: 1, jaune: 0.2 }] : []),
     ]);
@@ -576,6 +642,13 @@ export function createRenderer(canvas) {
       } });
     });
 
+    // Placards, caméras et grilles
+    const accessoire = (nom, x, bas, h, tri) => scene.push({ y: tri, f: () => prete(image(nom)) && poser(nom, image(nom), x, bas, h, false, 0, 1) });
+    const fermee = (d) => state?.locks.some((l) => l.x === d.x && l.y === d.y);
+    for (const c of map.closets ?? []) accessoire("objet-armoire", c.x + 0.5, c.y + 0.6, 1.6, c.y + 0.3);
+    for (const c of map.cameras ?? []) accessoire("objet-camera", c.x + 0.5, c.y + 0.1, Math.max(0.8, (14 * dpr) / s), c.y);
+    for (const d of map.doors ?? []) if (fermee(d)) accessoire("objet-grille", d.x + 0.5, d.y + 0.98, 1.5, d.y + 0.9);
+
     /** dessin(vue) : image de profil (vers la droite), de face ou de dos. */
     const personnage = (p, fx, fy, cle, dessin, halo) => {
       if (Math.abs(fx) > Math.abs(fy) * 0.3) p.cote = Math.sign(fx);
@@ -604,19 +677,58 @@ export function createRenderer(canvas) {
       return bas - taille;
     };
 
+    /** Garde assis par terre, étoiles autour de la tête. */
+    const assomme = (p, couleur) => {
+      const h = taille * 0.66, bas = p.y + 0.5, img = garde(couleur, "-assomme");
+      ctx.fillStyle = "rgba(8,6,16,0.55)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, bas - 0.06, h * 0.56, h * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (img) poser(couleur + "-assomme", img, p.x, bas, h, false, 0, 1.3, sombre ? eclairage(p) : 0);
+      if (ctx === ecran && prete(image("objet-etoile"))) alertes.push(() => {
+        const etoile = reduite("objet-etoile", image("objet-etoile"), Math.max(4, Math.round(0.15 * taille * s)), 0);
+        const w = etoile.width / s, e = etoile.height / s;
+        for (let i = 0; i < 5; i++) {
+          const a = now / 420 + (i * Math.PI * 2) / 5;
+          ctx.drawImage(etoile, p.x - 0.18 * h + Math.cos(a) * 0.4 * h - w / 2, bas - h * 0.98 + Math.sin(a) * 0.13 * h - e / 2, w, e);
+        }
+      });
+      return bas - h * 1.12;
+    };
+
     for (const { g, p } of gardes) {
       const couleur = COLORS[g.color % COLORS.length];
       scene.push({ y: p.y, f() {
-        const haut = personnage(p, g.fx, g.fy, couleur, (v) => garde(couleur, v), g.id === youId ? "#fff" : null);
-        if (opts.showNames && ctx === ecran) noms.push({ nom: g.name, x: p.x, y: Math.max(0.3, haut - 0.12) });
+        const haut = g.knocked ? assomme(p, couleur) : personnage(p, g.fx, g.fy, couleur, (v) => garde(couleur, v), g.id === youId ? "#fff" : null);
+        if (opts.showNames && ctx === ecran) noms.push({ nom: g.name, talent: POWERS[g.power]?.image, x: p.x, y: Math.max(0.3, haut - 0.12) });
+        if (ctx !== ecran) return;
+        const k = taille / 2.6;
+        if (g.stunned && !g.knocked) alertes.push(() => contourTexte(state.smokes.length ? "?!" : "Zzz", p.x + 0.7 * k, haut + 0.5 * k, 0.7 * k, "#ffe14d"));
+        if (g.searching) alertes.push(() => {
+          for (const [l, col] of [[0.3, ENCRE], [0.17, "#ffe14d"]]) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = l * k;
+            ctx.beginPath();
+            ctx.arc(p.x, haut + 0.2 * k, 0.45 * k, -Math.PI / 2, -Math.PI / 2 + g.searching.progress * Math.PI * 2);
+            ctx.stroke();
+          }
+        });
       } });
+      // Le maître-chien ne se promène jamais seul
+      if (g.power === "dog" && prete(image("chien"))) {
+        const cote = p.cote ?? 1, h = taille * 0.4;
+        scene.push({ y: p.y + 0.05, f: () => poser("chien", image("chien"), p.x + cote * taille * 0.36, p.y + 0.5, h, cote < 0, g.sniffing ? Math.sin(now / 70) * 0.05 : 0, 1, sombre ? eclairage(p) : 0) });
+      }
     }
 
     // Voleur (seulement s'il est envoyé : repéré, ou vue du voleur)
     if (state?.thief && !rejoue) {
       const p = smooth("thief", state.thief.x, state.thief.y, dt);
-      scene.push({ y: p.y, f() {
+      const cache = state.you?.hidden;
+      scene.push({ y: p.y + (cache ? 0.2 : 0), f() {
+        if (cache) ctx.globalAlpha = 0.5; // dans le placard : son joueur seul le devine
         const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
+        ctx.globalAlpha = 1;
         if (!opts.thiefIsYou && ctx === ecran) alertes.push(() => {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
@@ -640,6 +752,7 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
       ctx.setLineDash([]);
+      for (const c of opts.coins ?? []) if (c.at < n && prete(image("objet-piece"))) scene.push({ y: c.y, f: () => poser("objet-piece", image("objet-piece"), c.x, c.y + 0.4, 0.9, false, 0, 1) });
       const p = smooth("thief", ...opts.trail[n - 1], dt);
       scene.push({ y: p.y, f: () => personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), null) });
     }
@@ -650,7 +763,7 @@ export function createRenderer(canvas) {
       sombre = nuit;
       ctx.setTransform(s, 0, 0, s, ox, oy);
       fond(nuit ? decor.nuit : decor.jour);
-      sorties(map, !!state?.exitOpen, trait, now, dpr);
+      sorties(map, state?.openExits ?? [], trait, now, dpr);
       scene.forEach((e) => e.f());
     };
     if (!rejoue) {
@@ -684,13 +797,101 @@ export function createRenderer(canvas) {
         ctx.fillRect(0, 0, map.w, map.h);
         ctx.restore();
       }
+      if (config) for (const c of state?.cams ?? []) {
+        ctx.save();
+        champCamera(map, c, config.cameraRange);
+        ctx.clip();
+        allumer(0.8);
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = "#7fd0ff";
+        ctx.fillRect(0, 0, map.w, map.h);
+        ctx.restore();
+        champCamera(map, c, config.cameraRange);
+        ctx.strokeStyle = "#7fd0ff";
+        ctx.lineWidth = trait;
+        ctx.stroke();
+      }
+    }
+
+    // Traces flairées par un chien, de plus en plus effacées
+    for (const f of state?.footprints ?? []) {
+      ctx.globalAlpha = Math.max(0.25, 1 - f.age / 14);
+      ctx.fillStyle = "#ffc46b";
+      ctx.strokeStyle = ENCRE;
+      ctx.lineWidth = trait * 0.7;
+      for (const [dx, dy] of [[-0.13, 0], [0.13, 0.14]]) {
+        ctx.beginPath();
+        ctx.ellipse(f.x + dx, f.y + dy, 0.1, 0.17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Le trait dessiné : seulement sur le téléphone de celui qui l'a tracé
+    if (opts.path?.length > 1) {
+      ctx.lineJoin = ctx.lineCap = "round";
+      for (const [l, col] of [[0.3, ENCRE], [0.16, opts.thiefIsYou ? "#ff8a5c" : "#fffaf0"]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = l;
+        ctx.setLineDash([0.02, 0.42]);
+        ctx.beginPath();
+        opts.path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    for (const c of state?.searched ?? []) contourTexte("VIDE !", c.x + 0.5, c.y - 0.5, 0.8, "#ffe14d");
+    const victime = state?.guards.find((g) => g.id === state.you?.bonkTarget);
+    if (victime) cible(victime.x, victime.y, now, trait);
+    if (opts.aim === "camera") for (const c of map.cameras) cible(c.x + 0.5, c.y - 0.2, now, trait);
+    if (opts.aim === "locksmith") for (const d of map.doors) cible(d.x + 0.5, d.y + 0.5, now, trait);
+    if (opts.aim === "coin" && state?.thief && config) {
+      ctx.strokeStyle = "#ffe14d";
+      ctx.lineWidth = trait * 2.5;
+      ctx.setLineDash([0.4, 0.3]);
+      ctx.beginPath();
+      ctx.arc(state.thief.x, state.thief.y, config.coinRange, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Fumigène : un nuage de bande dessinée, cerné d'encre
+    for (const c of state?.smokes ?? []) {
+      ctx.globalAlpha = Math.min(0.95, c.left);
+      const bulles = Array.from({ length: 8 }, (_, i) => {
+        const a = i * 0.785 + now / 1800, r = i % 2 ? 1 : 1.2;
+        return [c.x + Math.cos(a) * r, c.y - 0.4 + Math.sin(a) * r * 0.8, 0.75];
+      });
+      bulles.push([c.x, c.y - 0.4, 1.1]);
+      for (const [marge, col] of [[trait * 1.6, ENCRE], [0, "#e9e4da"]]) {
+        ctx.fillStyle = col;
+        for (const [x, y, r] of bulles) {
+          ctx.beginPath();
+          ctx.arc(x, y, r + marge, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      contourTexte("POUF !", c.x, c.y - 0.1, 1, "#ffe14d");
+      ctx.globalAlpha = 1;
     }
     alertes.forEach((f) => f());
+
+    // Coup de matraque
+    for (const b of state?.bonks ?? []) {
+      const k = Math.max(1, (24 * dpr) / s) * Math.min(1, 0.4 + b.age * 6), y = Math.max(1.1 * k, b.y - taille * 1.05);
+      const x = Math.min(map.w - 2 * k, Math.max(2 * k, b.x));
+      ctx.globalAlpha = Math.min(1, (1.5 - b.age) * 3);
+      eclat(x, y, 2 * k, 1.05 * k, "#ff5a4a", trait * 1.5);
+      if (prete(image("objet-matraque"))) poser("objet-matraque", image("objet-matraque"), x + 1.5 * k, y + 0.2 * k, 1.5 * k, true, Math.max(0, 0.5 - b.age * 4), 1);
+      contourTexte("BONK !", x - 0.1 * k, y + 0.32 * k, 0.95 * k, "#ffe14d");
+      ctx.globalAlpha = 1;
+    }
 
     // Les noms passent par-dessus tout, empilés quand des gardes se serrent
     ctx.font = `0.52px ${LETTRES}`;
     noms.sort((a, b) => b.y - a.y).forEach((n, i) => {
-      n.w = ctx.measureText(n.nom).width + 0.3;
+      n.w = ctx.measureText(n.nom).width + (n.talent ? 0.95 : 0.3);
       for (const m of noms.slice(0, i))
         if (Math.abs(m.x - n.x) < (m.w + n.w) / 2 && Math.abs(m.y - n.y) < 0.6) {
           if (m.y - 0.64 >= 0.45) n.y = m.y - 0.64;
@@ -721,8 +922,9 @@ export function createRenderer(canvas) {
     }
   }
 
-  function sorties(map, ouverte, trait, now, dpr) {
-    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte, trait, now, dpr)));
+  function sorties(map, ouvertes, trait, now, dpr) {
+    const ouverte = (x, y) => ouvertes.some((e) => e.x === x && e.y === y);
+    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), trait, now, dpr)));
   }
 
   function porteSortie(map, x, y, ouverte, trait, now, dpr) {
@@ -759,7 +961,7 @@ export function createRenderer(canvas) {
   }
 
   /** Nom du garde, dans un petit cartouche. */
-  function etiquette({ nom, x, y, w }, trait) {
+  function etiquette({ nom, talent, x, y, w }, trait) {
     ctx.font = `0.52px ${LETTRES}`;
     ctx.textAlign = "center";
     ctx.fillStyle = "#fffaf0";
@@ -768,7 +970,13 @@ export function createRenderer(canvas) {
     ctx.fillRect(x - w / 2, y - 0.5, w, 0.58);
     ctx.strokeRect(x - w / 2, y - 0.5, w, 0.58);
     ctx.fillStyle = ENCRE;
-    ctx.fillText(nom, x, y - 0.06);
+    ctx.fillText(nom, x + (talent ? 0.32 : 0), y - 0.06);
+    if (talent && prete(image(talent))) {
+      const r = reduite(talent, image(talent), Math.round(0.5 * layout.s), 0);
+      const k = Math.min(1, 0.6 / (r.width / layout.s));
+      const l = (r.width / layout.s) * k, h = (r.height / layout.s) * k;
+      ctx.drawImage(r, x - w / 2 + 0.36 - l / 2, y - 0.21 - h / 2, l, h);
+    }
   }
 
   // Les lettrages du canvas ne déclenchent pas toujours le chargement des polices
@@ -776,7 +984,7 @@ export function createRenderer(canvas) {
   document.fonts?.load("20px 'Patrick Hand'");
   window.addEventListener("resize", resize);
   resize();
-  return { draw, toTile, resize };
+  return { draw, toTile, resize, wholeTile };
 }
 
 /** WebSocket qui se reconnecte tout seul. */
