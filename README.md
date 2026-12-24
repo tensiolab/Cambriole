@@ -55,7 +55,7 @@ Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
 - **Grille** : ferme un passage au voleur 9 s, les gardes passent quand même.
 
 L'**œuvre vedette**, sous une étoile tirée au sort, rapporte deux points au lieu d'un.
-À la dernière œuvre, **l'alarme sonne** : 45 s au plus, deux sorties tirées au sort s'ouvrent, et le bruit couvre les pas.
+À la dernière œuvre, **l'alarme sonne** : 45 s au plus, deux sorties tirées au sort s'ouvrent (entrer dans leur zone verte suffit pour s'enfuir), et le bruit couvre les pas.
 Le **garde corrompu** (option de l'hôte, dès 5 joueurs) voit le voleur, gagne avec lui, et ne peut pas le capturer.
 À la fin de chaque manche, la télé montre la **reconstitution** : tout le casse en accéléré, ralenti aux moments forts, avec les gardes passés à deux pas du voleur sans le voir.
 Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les titres de la soirée.

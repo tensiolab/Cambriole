@@ -864,7 +864,7 @@ export function createRenderer(canvas) {
       sombre = nuit;
       ctx.setTransform(s, 0, 0, s, ox, oy);
       fond(nuit ? decor.nuit : decor.jour);
-      sorties(map, state?.openExits ?? [], trait, now, dpr, nuit);
+      sorties(map, state?.openExits ?? [], config?.exitRange ?? 1.6, trait, now, dpr, nuit);
       scene.forEach((e) => e.f());
     };
     if (!rejoue) {
@@ -1030,16 +1030,16 @@ export function createRenderer(canvas) {
     }
   }
 
-  function sorties(map, ouvertes, trait, now, dpr, sombre) {
+  function sorties(map, ouvertes, zone, trait, now, dpr, sombre) {
     const ouverte = (x, y) => ouvertes.some((e) => e.x === x && e.y === y);
-    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), trait, now, dpr, sombre)));
+    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), zone, trait, now, dpr, sombre)));
   }
 
   /**
    * Porte encastrée dans son mur et vue du même angle que lui : de face dans la boiserie du mur du haut,
    * par le dessus dans les autres, dont on ne voit que l'épaisseur.
    */
-  function porteSortie(map, x, y, ouverte, trait, now, dpr, sombre) {
+  function porteSortie(map, x, y, ouverte, zone, trait, now, dpr, sombre) {
     const cote = x === map.w - 1 ? [1, 0] : x === 0 ? [-1, 0] : y === 0 ? [0, -1] : [0, 1];
     const nuit = (clair, fonce) => (sombre ? fonce : clair);
     const boite = (X, Y, w, h, f) => {
@@ -1049,13 +1049,19 @@ export function createRenderer(canvas) {
     };
     ctx.strokeStyle = ENCRE;
     ctx.lineWidth = trait;
-    // Lueur verte au sol, côté salle, quand la sortie est ouverte
+    // Zone verte au sol, côté salle, quand la sortie est ouverte : y entrer suffit pour s'enfuir
     if (ouverte) {
-      const [dx, dy] = cote, cx = x + 0.5 - dx * 0.5, cy = y + 0.5 - dy * 0.5;
+      const vers = Math.atan2(-cote[1], -cote[0]), demi = Math.acos(0.5 / zone);
       ctx.fillStyle = `rgba(110,240,150,${0.34 + 0.12 * Math.sin(now / 260)})`;
       ctx.beginPath();
-      for (const [u, v] of [[-0.45, 0], [0.45, 0], [0.95, 1.9], [-0.95, 1.9]]) ctx.lineTo(cx - dx * v + dy * u, cy - dy * v + dx * u);
+      ctx.arc(x + 0.5, y + 0.5, zone, vers - demi, vers + demi);
+      ctx.closePath();
       ctx.fill();
+      ctx.save();
+      ctx.strokeStyle = "#7dea98";
+      ctx.lineWidth = trait * 2;
+      ctx.stroke();
+      ctx.restore();
     }
     if (cote[1] < 0) {
       // Même hauteur que la boiserie, sous le dessus du mur qui continue
