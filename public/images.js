@@ -64,13 +64,16 @@ const img = (nom, classe = "") => `<img src="/images/${nom}.webp" alt="" class="
 const svg = (dessin, classe = "") =>
   `<svg viewBox="0 0 48 48" class="${classe}" fill="none" stroke="#0d0d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${dessin}</svg>`;
 const fleche = (sens) => svg(`<path d="M4 18h20V6l20 18-20 18V30H4z" fill="#fffaf0" stroke-width="5"${sens < 0 ? ' transform="matrix(-1 0 0 1 48 0)"' : ""}/>`, "coin");
+// Main du voleur : la manche de sa veste, la paume, puis quatre doigts refermés sur le bord de l'objet
+const MAIN = `<g transform="rotate(38 24 24)"><path d="M36 11h22v26H36z" fill="#5fa9cf"/><path d="M32 12h6v24h-6z" fill="#fffaf0"/><path d="M14 11h15q4 0 4 4v18q0 4-4 4H17z" fill="#f0b88a"/>${[8, 15, 22, 29].map((y, i) => `<rect x="${[6, 2, 3, 7][i]}" y="${y}" width="19" height="8" rx="4" fill="#f0b88a"/>`).join("")}</g>`;
 export const ICONES = {
-  courir: svg('<circle cx="33" cy="7" r="5" fill="#0d0d14" stroke="none"/><path d="M28 17l-6 13M22 30l10 5-3 10M22 30l-4 8H7M28 17l6 7 8-3M28 17l-10-1-5 7" stroke-width="6"/><path d="M3 12h9M1 20h6M2 28h9"/>'),
+  courir: svg('<path d="M1 14h11M-3 25h11M0 36h9" stroke-width="4"/>') + img("voleur", "penche"),
   piece: img("objet-piece"),
   cacher: img("objet-armoire") + fleche(-1),
   sortir: img("objet-armoire") + fleche(1),
   matraque: img("objet-matraque", "retourne"),
-  voler: img("oeuvre-1") + svg('<path d="M17 13c-9 7-13 15-11 24 1 6 6 8 18 8s17-2 18-8c2-9-2-17-11-24z" fill="#b98a55"/><path d="M15 6c5 3 13 3 18 0l-3 8H18z" fill="#b98a55"/><path d="M16 14h16" stroke="#a8322c" stroke-width="5"/>', "coin"),
+  /** La main du voleur qui attrape l'œuvre donnée. */
+  voler: (oeuvre) => img(oeuvre) + svg(MAIN, "main"),
   lampe: svg('<g transform="rotate(-35 24 24)"><path d="M1 19h20v10H1z" fill="#c4453a"/><path d="M21 19l8-5v20l-8-5z" fill="#f1ddaa"/><path d="M11 19v-3h5v3" fill="#0d0d14"/><path d="M36 24h11M35 15l9-5M35 33l9 5" stroke-width="4"/></g>'),
   fouiller: img("objet-armoire") + svg('<path d="M29 29l14 14" stroke-width="11"/><path d="M31 31l11 11" stroke="#a8322c" stroke-width="5"/><circle cx="19" cy="19" r="14" fill="#cfe6ee" stroke-width="5"/><path d="M11 18q1-6 7-7" stroke="#fff"/>', "coin"),
   annuler: svg('<path d="M10 10l28 28M38 10L10 38" stroke-width="8"/>'),

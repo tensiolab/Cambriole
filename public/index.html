@@ -55,7 +55,9 @@
   #actions .icone > * { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
   #actions .icone svg { overflow: visible; }
   #actions .icone .coin { position: absolute; right: -7px; bottom: -3px; width: 30px; height: 30px; }
+  #actions .icone .main { position: absolute; right: -5px; bottom: -4px; width: 34px; height: 34px; }
   #actions .retourne { transform: scaleX(-1); }
+  #actions .penche { transform: translateX(5px) rotate(9deg) scale(1.12); }
   #actions button:disabled { background: #34343f; }
   #actions button:disabled .icone { filter: grayscale(1) brightness(0.8); opacity: 0.45; }
   #actions button.ici { background: #63d471; animation: battre 0.9s ease-in-out infinite alternate; }
@@ -147,7 +149,7 @@
   <div id="spotted"></div>
 
 <script type="module">
-import { createRenderer, connect, POWERS, REASONS } from "/render.js";
+import { createRenderer, connect, imageOeuvre, POWERS, REASONS } from "/render.js";
 import { COLORS, figurine, habiller, hautParleurSVG, ICONES } from "/images.js";
 import { createSound } from "/sound.js";
 
@@ -254,11 +256,11 @@ function onStart(m) {
  * Met à jour un bouton d'action. `ici` : l'action dépend de l'endroit où l'on se trouve,
  * le bouton bat donc en vert tant qu'elle est possible.
  */
-function action(id, { icone, possible, ici = false, actif = false, pastille = "", jauge = 0, nom }) {
+function action(id, { icone, objet = "", possible, ici = false, actif = false, pastille = "", jauge = 0, nom }) {
   const b = $(id);
-  if (b.dataset.icone !== icone) {
-    b.dataset.icone = icone;
-    b.innerHTML = `<span class="icone">${ICONES[icone]}</span><span class="pastille"></span><span class="jauge"></span>`;
+  if (b.dataset.icone !== icone + objet) {
+    b.dataset.icone = icone + objet;
+    b.innerHTML = `<span class="icone">${objet ? ICONES[icone](objet) : ICONES[icone]}</span><span class="pastille"></span><span class="jauge"></span>`;
   }
   if (nom) b.setAttribute("aria-label", nom);
   // Petit bond de l'icône au moment où l'action devient possible
@@ -269,6 +271,12 @@ function action(id, { icone, possible, ici = false, actif = false, pastille = ""
   b.classList.toggle("on", possible && actif);
   b.children[1].textContent = pastille;
   b.children[2].style.width = `${Math.round(jauge * 100)}%`;
+}
+
+/** Numéro de l'œuvre encore en place la plus proche du voleur. */
+function oeuvreProche({ arts, thief }) {
+  const d = ({ x, y, stolen }) => (stolen ? Infinity : Math.hypot(x + 0.5 - thief.x, y + 0.5 - thief.y));
+  return arts.reduce((mieux, a, i) => (d(a) < d(arts[mieux]) ? i : mieux), 0);
 }
 
 let wasSpotted = false;
@@ -290,7 +298,7 @@ function onState(m) {
     action("coinBtn", { icone: vise ? "annuler" : "piece", possible: canAim(you), actif: vise, pastille: vise ? "" : you.coins, nom: vise ? "Annuler" : "Lancer une pièce" });
     action("hideBtn", { icone: you.hidden ? "sortir" : "cacher", possible: you.canHide || you.hidden, ici: true, pastille: you.hidden ? you.hideLeft : "", nom: you.hidden ? "Sortir du placard" : "Se cacher" });
     action("bonkBtn", { icone: "matraque", possible: !!you.bonkTarget, ici: true, pastille: you.batonCd || "" });
-    action("stealBtn", { icone: "voler", possible: you.canSteal || you.stealing, ici: true, actif: you.stealing, jauge: you.stealProgress });
+    action("stealBtn", { icone: "voler", objet: imageOeuvre(oeuvreProche(m)), possible: you.canSteal || you.stealing, ici: true, actif: you.stealing, jauge: you.stealProgress });
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);

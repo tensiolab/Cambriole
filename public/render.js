@@ -39,6 +39,8 @@ export const POWERS = {
 // ---------- Images ----------
 
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
+/** Image de l'œuvre numéro i : un objet précieux ou un tableau, en alternance. */
+export const imageOeuvre = (i) => (i % 2 ? `objet-${OBJETS[(i >> 1) % OBJETS.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
 const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
 const ACCESSOIRES = ["objet-armoire", "porte-fermee", "porte-ouverte", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
@@ -636,7 +638,7 @@ export function createRenderer(canvas) {
             ctx.fillRect(cx - (w * u) / 2, y, w * u, k * u);
             ctx.strokeRect(cx - (w * u) / 2, y, w * u, k * u);
           }
-          const nom = `objet-${OBJETS[(i >> 1) % OBJETS.length]}`;
+          const nom = imageOeuvre(i);
           if (a.stolen) vole(haut - 0.12 * u, h * 0.3);
           else if (prete(image(nom))) poser(nom, image(nom), cx, haut + 0.05 * u, 1.35 * u, false, 0, 1);
         } });
@@ -653,7 +655,7 @@ export function createRenderer(canvas) {
           ctx.moveTo(cx + h * 0.18, bas - 0.2); ctx.lineTo(cx + h * 0.32, bas + 0.42);
           ctx.stroke();
         }
-        const img = image(`oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
+        const img = image(imageOeuvre(i));
         if (!a.stolen && prete(img)) return poser(img.src, img, cx, bas, h, false, 0, 1);
         if (prete(img)) {
           // Même cadre, toile découpée
