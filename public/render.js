@@ -67,7 +67,7 @@ const estObjet = (i, map) => theme(map).butin || i % 2 === 1;
 export const imageOeuvre = (i, map) => (theme(map).butin ? `objet-${theme(map).objets[i % theme(map).objets.length]}` : i % 2 ? `objet-${theme(map).objets[(i >> 1) % theme(map).objets.length]}` : `oeuvre-${1 + ((i >> 1) % NB_TABLEAUX)}`);
 const VUES = ["", "-face", "-dos"];
 const DECOR = [...LIEUX.flatMap((l) => [l.sol, l.hall, l.mur]), ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["colonne", "coffre-porte", "coffre-volant", "objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+const ACCESSOIRES = ["colonne", "coffre-porte", "coffre-volant", "objet-armoire", ...LIEUX.flatMap((l) => l.portes), "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien", "chien-face", "chien-dos"];
 for (const n of [...DECOR, ...ACCESSOIRES, ...LIEUX.flatMap((l) => l.objets.map((o) => `objet-${o}`)), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
@@ -882,9 +882,13 @@ export function createRenderer(canvas) {
         if (g.searching) alertes.push(() => minuteur(p.x, haut, g.searching.progress, "#f0a92e"));
       } });
       // Le maître-chien ne se promène jamais seul
-      if (g.power === "dog" && prete(image("chien"))) {
-        const cote = p.cote ?? 1, h = taille * 0.4;
-        scene.push({ y: p.y + 0.05, f: () => poser("chien", image("chien"), p.x + cote * taille * 0.36, p.y + 0.5, h, cote < 0, g.sniffing ? Math.sin(now / 70) * 0.05 : 0, 1, sombre ? eclairage(p) : 0) });
+      if (g.power === "dog") {
+        scene.push({ y: p.y + 0.05, f() {
+          // Même vue que son maître ; de face et de dos, il est vu en raccourci : plus étroit et un peu plus haut
+          const vue = p.vue ?? "", nom = "chien" + vue, cote = p.cote ?? 1;
+          if (!prete(image(nom))) return;
+          poser(nom, image(nom), p.x + cote * taille * (vue ? 0.32 : 0.36), p.y + 0.5, taille * (vue ? 0.46 : 0.4), !vue && cote < 0, g.sniffing ? Math.sin(now / 70) * 0.05 : 0, 1, sombre ? eclairage(p) : 0);
+        } });
       }
     }
 
