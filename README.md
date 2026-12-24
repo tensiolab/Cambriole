@@ -85,7 +85,7 @@ Réglages (vitesses, durées, portées) : objet `CONFIG` au début de `src/game/
 Vieux musée d'art français, la nuit, en bande dessinée franco-belge. Les images de `public/images/` viennent de Midjourney,
 puis ont été découpées et mises à la même taille et aux mêmes couleurs. Les textes sont dans des cartouches.
 Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clair de lune) est assemblé
-à partir du plan de la carte (les fenêtres seulement sur les murs extérieurs) : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
+à partir du plan de la carte (les fenêtres seulement sur les murs extérieurs, les sorties de face en haut et en bas, de biais sur les côtés) : une nouvelle carte est habillée toute seule, quelle que soit sa taille.
 
 ## Sons et musique
 

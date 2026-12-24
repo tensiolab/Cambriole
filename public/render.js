@@ -41,7 +41,7 @@ export const POWERS = {
 const OBJETS = ["buste", "vase", "couronne", "chat", "oeuf", "horloge"];
 const VUES = ["", "-face", "-dos"];
 const DECOR = ["parquet", "marbre", "mur", ...Array.from({ length: NB_TABLEAUX }, (_, i) => `oeuvre-${i + 1}`)];
-const ACCESSOIRES = ["objet-armoire", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
+const ACCESSOIRES = ["objet-armoire", "porte-fermee", "porte-ouverte", "porte-battants", "objet-grille", "objet-camera", "objet-piece", "objet-cle", "objet-matraque", "objet-etoile", "garde-assomme", "chien"];
 for (const n of [...DECOR, ...ACCESSOIRES, ...OBJETS.map((o) => `objet-${o}`), ...VUES.flatMap((v) => [`garde${v}`, `voleur${v}`])]) image(n);
 
 /** Réduit une image par étapes et la garde, avec un liseré clair pour la détacher du décor. */
@@ -194,6 +194,15 @@ function peindre(map, s, trait, nuit, vitres) {
   });
   g.fill();
 
+  // Ombre des armoires, comme celle des murs
+  for (const { x, y } of map.closets ?? []) {
+    if (mur(x + 1, y)) continue;
+    g.fillStyle = "rgba(14,10,24,0.5)";
+    g.beginPath();
+    g.moveTo(x + 1, y); g.lineTo(x + 1.3, y + 0.2); g.lineTo(x + 1.3, y + 0.5); g.lineTo(x + 1, y + 0.42);
+    g.fill();
+  }
+
   // Dessus des murs, presque noir
   cases((x, y) => mur(x, y) && rect(x, y, 1.02, 1.02, "#1b1c2a"));
 
@@ -225,7 +234,7 @@ function peindre(map, s, trait, nuit, vitres) {
     if (!face(x, y)) return;
     const h = y + 1 - FACE;
     const vitre = vitres.some((f) => f.cote === "haut" && f.y === y + 1 && x >= f.x && x < f.x + 2);
-    if ((x * 7 + y * 5) % 8 === 0 && !vitre) {
+    if ((x * 7 + y * 5) % 8 === 0 && !vitre && map.rows[y + 1][x] !== "E") {
       const i = image(`oeuvre-${1 + (((x >> 2) * 5 + y * 3) % NB_TABLEAUX)}`);
       if (prete(i)) {
         const ph = FACE * 0.72, r = reduite(i.src, i, Math.round(ph * s), 0);
@@ -301,6 +310,8 @@ function fenetres(map) {
     // Pas de fenêtre cachée derrière une œuvre, une armoire ou une caméra
     for (let V = 1; V < 3; V++) for (let U = u - 1; U < u + 3; U++) if (oeuvre(U, V)) return 0;
     if (occupe.some((o) => (cote === "haut" ? o.y === 1 && o.x >= u && o.x < u + 2 : o.x === 1 && o.y >= u && o.y < u + 3))) return 0;
+    // Ni juste au-dessus d'une sortie, dont la porte déborde sur le mur
+    if (cote === "gauche" && map.rows[u + 2]?.[0] === "E") return 0;
     for (const h of [4.4, 3.4, 2.4, 2]) {
       let ok = true;
       for (let V = 1; V < 1 + h; V++) for (let U = u; U < u + 0.08 + FENETRE + Math.min(h, V) * PENTE; U++) ok &&= salle(U, V) === n;
@@ -645,7 +656,10 @@ export function createRenderer(canvas) {
     // Placards, caméras et grilles
     const accessoire = (nom, x, bas, h, tri) => scene.push({ y: tri, f: () => prete(image(nom)) && poser(nom, image(nom), x, bas, h, false, 0, 1) });
     const fermee = (d) => state?.locks.some((l) => l.x === d.x && l.y === d.y);
-    for (const c of map.closets ?? []) accessoire("objet-armoire", c.x + 0.5, c.y + 0.6, 1.6, c.y + 0.3);
+    for (const c of map.closets ?? []) {
+      // Adossée au mur et dessinée comme lui : le dessus, puis la façade
+      scene.push({ y: c.y + 0.3, f: () => prete(image("objet-armoire")) && poser("objet-armoire", image("objet-armoire"), c.x + 0.5, c.y + 0.42, 1.42, false) });
+    }
     for (const c of map.cameras ?? []) accessoire("objet-camera", c.x + 0.5, c.y + 0.1, Math.max(0.8, (14 * dpr) / s), c.y);
     for (const d of map.doors ?? []) if (fermee(d)) accessoire("objet-grille", d.x + 0.5, d.y + 0.98, 1.5, d.y + 0.9);
 
@@ -726,9 +740,14 @@ export function createRenderer(canvas) {
       const p = smooth("thief", state.thief.x, state.thief.y, dt);
       const cache = state.you?.hidden;
       scene.push({ y: p.y + (cache ? 0.2 : 0), f() {
-        if (cache) ctx.globalAlpha = 0.5; // dans le placard : son joueur seul le devine
+        ctx.save();
+        if (cache) {
+          // Dans l'armoire, contre le mur : son joueur seul le devine
+          ctx.globalAlpha = 0.5;
+          ctx.translate(0, -0.45);
+        }
         const haut = personnage(p, p.dx ?? 0, p.dy ?? 0.01, "voleur", (v) => image(`voleur${v}`), opts.thiefIsYou ? "#fff" : null);
-        ctx.globalAlpha = 1;
+        ctx.restore();
         if (!opts.thiefIsYou && ctx === ecran) alertes.push(() => {
           const k = taille / 2.6;
           eclat(p.x, haut - 0.42 * k, 0.5 * k, 0.5 * k, "#ffe14d", trait);
@@ -763,7 +782,7 @@ export function createRenderer(canvas) {
       sombre = nuit;
       ctx.setTransform(s, 0, 0, s, ox, oy);
       fond(nuit ? decor.nuit : decor.jour);
-      sorties(map, state?.openExits ?? [], trait, now, dpr);
+      sorties(map, state?.openExits ?? [], trait, now, dpr, nuit);
       scene.forEach((e) => e.f());
     };
     if (!rejoue) {
@@ -922,31 +941,66 @@ export function createRenderer(canvas) {
     }
   }
 
-  function sorties(map, ouvertes, trait, now, dpr) {
+  function sorties(map, ouvertes, trait, now, dpr, sombre) {
     const ouverte = (x, y) => ouvertes.some((e) => e.x === x && e.y === y);
-    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), trait, now, dpr)));
+    map.rows.forEach((ligne, y) => [...ligne].forEach((c, x) => c === "E" && porteSortie(map, x, y, ouverte(x, y), trait, now, dpr, sombre)));
   }
 
-  function porteSortie(map, x, y, ouverte, trait, now, dpr) {
-    ctx.fillStyle = ouverte ? "#3f9a63" : "#2c5f4a";
+  /** Porte vue de face dans les murs du haut et du bas, par la tranche dans ceux des côtés. */
+  function porteSortie(map, x, y, ouverte, trait, now, dpr, sombre) {
+    const cote = x === map.w - 1 ? [1, 0] : x === 0 ? [-1, 0] : y === 0 ? [0, -1] : [0, 1];
+    const nuit = (clair, fonce) => (sombre ? fonce : clair);
+    const image1 = image(ouverte ? "porte-ouverte" : "porte-fermee");
+    const peindreImage = (img, X, Y, w, h, decoupe) => {
+      if (!prete(img)) return;
+      const ph = Math.round(h * layout.s), r = (sombre && !ouverte ? assombrie : reduite)(img.src, img, ph, 0), m = r.marge;
+      const [d0, d1] = decoupe ?? [0, 1], lw = r.width - 2 * m;
+      ctx.drawImage(r, m + d0 * lw, m, (d1 - d0) * lw, r.height - 2 * m, X, Y, w, h);
+    };
+    const boite = (X, Y, w, h, f) => {
+      ctx.fillStyle = f;
+      ctx.fillRect(X, Y, w, h);
+      ctx.strokeRect(X, Y, w, h);
+    };
     ctx.strokeStyle = ENCRE;
     ctx.lineWidth = trait;
-    ctx.fillRect(x, y, 1, 1);
-    ctx.strokeRect(x, y, 1, 1);
-    if (!ouverte) {
-      // Porte à double battant, fermée
-      ctx.lineWidth = trait * 0.7;
+    // Lueur verte au sol, côté salle, quand la sortie est ouverte
+    if (ouverte) {
+      const [dx, dy] = cote, cx = x + 0.5 - dx * 0.5, cy = y + 0.5 - dy * 0.5;
+      const vif = 0.34 + 0.12 * Math.sin(now / 260);
+      ctx.fillStyle = `rgba(110,240,150,${vif})`;
       ctx.beginPath();
-      ctx.moveTo(x + 0.5, y); ctx.lineTo(x + 0.5, y + 1);
-      ctx.stroke();
-      for (const px of [0.12, 0.62]) for (const py of [0.14, 0.56]) ctx.strokeRect(x + px, y + py, 0.26, 0.3);
-      ctx.fillStyle = "#f2c14a";
-      for (const px of [0.44, 0.56]) { ctx.beginPath(); ctx.arc(x + px, y + 0.5, 0.05, 0, 7); ctx.fill(); }
-      return;
+      for (const [u, v] of [[-0.45, 0], [0.45, 0], [0.95, 1.9], [-0.95, 1.9]]) ctx.lineTo(cx - dx * v + dy * u, cy - dy * v + dx * u);
+      ctx.fill();
     }
-    const cote = x === map.w - 1 ? [1, 0] : x === 0 ? [-1, 0] : y === 0 ? [0, -1] : [0, 1];
+    if (cote[1]) {
+      ctx.fillStyle = "#1b1c2a";
+      ctx.fillRect(x, y, 1, 1);
+      if (cote[1] > 0) {
+        // Mur du bas : on voit le seuil, puis la façade de dehors
+        ctx.fillStyle = nuit("#b9ab8c", "#6f6878");
+        ctx.fillRect(x, y, 1, 0.24);
+      }
+      peindreImage(image1, x - 0.04, y + 0.08, 1.08, 0.94);
+    } else {
+      // Seuil de pierre dans l'épaisseur du mur
+      boite(x, y, 1, 1, ouverte ? "#33508a" : nuit("#b9ab8c", "#6f6878"));
+      const versDehors = cote[0] > 0 ? 1 : 0;
+      if (ouverte) {
+        // Le battant du fond est rabattu contre le mur : on le voit de face
+        peindreImage(image("porte-battants"), x + 0.04, y - FACE, 0.92, FACE + 0.06, versDehors ? [0.04, 0.48] : [0.52, 0.96]);
+        ctx.strokeRect(x + 0.04, y - FACE, 0.92, FACE + 0.06);
+      } else {
+        // La porte vue de biais dans son cadre de pierre : étroite, mais aussi haute que les murs
+        const X = x + (versDehors ? 0.12 : 0.36), e = 0.52, haut = y - FACE + 0.02, h = 1 + FACE - 0.04;
+        boite(X, haut, e, h, nuit("#ddd2b8", "#958f98"));
+        peindreImage(image("porte-battants"), X + 0.09, haut + 0.13, e - 0.18, h - 0.2, versDehors ? [0.52, 0.98] : [0.02, 0.48]);
+        ctx.strokeRect(X + 0.09, haut + 0.13, e - 0.18, h - 0.2);
+      }
+    }
+    if (!ouverte) return;
     ctx.save();
-    ctx.translate(x + 0.5, y + 0.5);
+    ctx.translate(x + 0.5, y + 0.55);
     ctx.rotate(Math.atan2(cote[1], cote[0]));
     ctx.translate(Math.sin(now / 160) * 0.08, 0);
     ctx.beginPath();
@@ -957,7 +1011,8 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.restore();
     const k = Math.max(0.7, (15 * dpr) / layout.s);
-    contourTexte("SORTIE", Math.min(map.w - k * 1.7, Math.max(k * 1.7, x + 0.5)), y - 0.15, k, "#7dea98");
+    const ty = cote[0] ? y - FACE - 0.12 : cote[1] > 0 ? y - 0.15 : 1 + k * 0.9;
+    contourTexte("SORTIE", Math.min(map.w - k * 1.7, Math.max(k * 1.7, x + 0.5)), ty, k, "#7dea98");
   }
 
   /** Nom du garde, dans un petit cartouche. */
