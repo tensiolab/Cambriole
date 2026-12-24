@@ -48,12 +48,29 @@
   .soundBtn svg { width: 26px; height: 26px; }
   #pmap { width: 100%; height: 100%; min-height: 0; touch-action: none; }
   #tip { font-size: 1.1rem; text-align: center; margin: 8px 14px 0; background: var(--creme); color: var(--encre); padding: 6px 10px; }
-  #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; }
-  #actions { flex-wrap: wrap; }
-  #actions button { flex: 1 1 42%; font-size: clamp(0.95rem, 4.6vmin, 1.25rem); white-space: nowrap; padding: 13px 4px 11px; position: relative; overflow: hidden; }
-  #actions #coinBtn, #actions #hideBtn, #actions #bonkBtn { flex-basis: 28%; padding-left: 2px; padding-right: 2px; font-size: clamp(0.9rem, 4.2vmin, 1.15rem); }
-  #actions button.on { background: var(--creme); }
-  #bonkBtn img { height: 1.5em; margin: -0.35em 4px -0.35em 0; vertical-align: middle; transform: scaleX(-1); }
+  /* Actions en icônes. Gris : impossible. Doré : disponible. Vert qui bat : possible ici, tout de suite. Bleu : en cours. */
+  #actions { padding: 10px 14px max(18px, env(safe-area-inset-bottom)); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; }
+  #actions button { -webkit-touch-callout: none; height: 74px; padding: 6px; position: relative; display: grid; grid-template-columns: 100%; place-items: center; }
+  #actions .icone { pointer-events: none; position: relative; width: min(48px, 100%); height: 52px; display: grid; grid-template: 100% / 100%; }
+  #actions .icone > * { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
+  #actions .icone svg { overflow: visible; }
+  #actions .icone .coin { position: absolute; right: -7px; bottom: -3px; width: 30px; height: 30px; }
+  #actions .retourne { transform: scaleX(-1); }
+  #actions button:disabled { background: #34343f; }
+  #actions button:disabled .icone { filter: grayscale(1) brightness(0.8); opacity: 0.45; }
+  #actions button.ici { background: #63d471; animation: battre 0.9s ease-in-out infinite alternate; }
+  #actions button.on { background: var(--bleu); }
+  #actions button.pret .icone { animation: surgir 0.45s ease-out; }
+  @keyframes battre { from { box-shadow: 0 5px 0 var(--encre), 0 0 0 2px #63d471; } to { box-shadow: 0 5px 0 var(--encre), 0 0 0 5px #b6ffbe, 0 0 20px 7px #63d471; } }
+  @keyframes surgir { 0% { transform: scale(0.6); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    #actions button.ici { animation: none; box-shadow: 0 5px 0 var(--encre), 0 0 0 4px #b6ffbe; }
+    #actions button.pret .icone { animation: none; }
+  }
+  /* Nombre restant, ou secondes d'attente */
+  .pastille { position: absolute; right: -5px; top: -8px; min-width: 27px; padding: 4px 5px 1px; font-size: 1.05rem; line-height: 1; text-align: center; color: var(--encre); background: var(--creme); border: 2px solid var(--encre); border-radius: 14px; }
+  .pastille:empty { display: none; }
+  .jauge { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--creme); border-radius: 0 0 0 6px; width: 0; }
   #planBtn { position: absolute; right: 8px; bottom: 12px; padding: 7px 10px 5px; font-size: 1rem; background: var(--creme); }
   #lives { position: absolute; left: 8px; top: 6px; font-size: 1rem; white-space: nowrap; color: var(--encre); background: var(--creme); }
   #lives:empty { display: none; }
@@ -61,14 +78,12 @@
   .check input { width: 26px; height: 26px; flex: none; }
   .podium { margin: 10px 0 0; padding-left: 2em; } .podium li { margin: 5px 0; } .podium b { font-size: 1.15rem; }
   .podium small { display: block; font-size: 0.95rem; }
-  #stealBtn:not(:disabled) { background: var(--orange); }
-  #stealBar { position: absolute; left: 0; bottom: 0; height: 9px; background: var(--creme); border-top: 2px solid var(--encre); width: 0; }
   @media (orientation: landscape) {
     #play { grid-template-columns: minmax(0,1fr) 210px; grid-template-rows: auto minmax(0,1fr) auto;
       grid-template-areas: "map top" "map tip" "map actions"; }
-    #actions #coinBtn, #actions #hideBtn, #actions #bonkBtn { flex-basis: 42%; }
-    #actions #stealBtn { flex-basis: 100%; }
-    #bonkBtn img { display: none; }
+    #actions { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 9px; }
+    #actions button { height: 68px; }
+    #actions #stealBtn { grid-column: span 2; }
     #rotate { display: none; }
     #top { flex-wrap: wrap; }
     #role { width: 100%; }
@@ -119,21 +134,21 @@
     <div id="mapWrap"><canvas id="pmap"></canvas><span id="lives" class="cartouche"></span><button id="planBtn" class="hidden"></button></div>
     <p id="tip"></p>
     <div id="actions">
-      <button id="stealBtn" class="hidden">Voler (maintenir)<span id="stealBar"></span></button>
-      <button id="runBtn" class="thiefOnly">Courir</button>
-      <button id="coinBtn" class="thiefOnly">Pièce</button>
-      <button id="hideBtn" class="thiefOnly">Se cacher</button>
-      <button id="bonkBtn" class="thiefOnly"><img src="/images/objet-matraque.webp" alt=""><span></span></button>
-      <button id="flashBtn" class="hidden">Lampe</button>
+      <button id="runBtn" class="thiefOnly" aria-label="Courir"></button>
+      <button id="coinBtn" class="thiefOnly" aria-label="Lancer une pièce"></button>
+      <button id="hideBtn" class="thiefOnly" aria-label="Se cacher"></button>
+      <button id="bonkBtn" class="thiefOnly" aria-label="Matraque"></button>
+      <button id="stealBtn" class="thiefOnly" aria-label="Voler (maintenir)"></button>
+      <button id="flashBtn" class="guardOnly" aria-label="Lampe"></button>
       <button id="powerBtn" class="guardOnly"></button>
-      <button id="searchBtn" class="guardOnly">Fouiller un placard</button>
+      <button id="searchBtn" class="guardOnly" aria-label="Fouiller le placard"></button>
     </div>
   </section>
   <div id="spotted"></div>
 
 <script type="module">
 import { createRenderer, connect, POWERS, REASONS } from "/render.js";
-import { COLORS, figurine, habiller, hautParleurSVG } from "/images.js";
+import { COLORS, figurine, habiller, hautParleurSVG, ICONES } from "/images.js";
 import { createSound } from "/sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -225,8 +240,6 @@ function onStart(m) {
   $("role").innerHTML = thief ? `${figurine("voleur")}Tu es le voleur` : `${figurine("garde", COLORS[myColor % COLORS.length])}Tu es garde`;
   habiller($("role"));
   $("role").className = thief ? "thief" : "guard";
-  $("stealBtn").classList.toggle("hidden", !thief);
-  $("flashBtn").classList.toggle("hidden", thief);
   $("tip").textContent = thief
     ? "Dessine ton chemin avec le doigt. Les gardes attendent 6 secondes !"
     : "Dessine ton chemin avec le doigt. Parlez-vous !";
@@ -235,6 +248,27 @@ function onStart(m) {
   running = false; aim = null; plan = false; stroke = null; introUntil = performance.now() + 7000;
   show("play");
   requestWakeLock();
+}
+
+/**
+ * Met à jour un bouton d'action. `ici` : l'action dépend de l'endroit où l'on se trouve,
+ * le bouton bat donc en vert tant qu'elle est possible.
+ */
+function action(id, { icone, possible, ici = false, actif = false, pastille = "", jauge = 0, nom }) {
+  const b = $(id);
+  if (b.dataset.icone !== icone) {
+    b.dataset.icone = icone;
+    b.innerHTML = `<span class="icone">${ICONES[icone]}</span><span class="pastille"></span><span class="jauge"></span>`;
+  }
+  if (nom) b.setAttribute("aria-label", nom);
+  // Petit bond de l'icône au moment où l'action devient possible
+  if (possible && b.disabled) b.classList.add("pret");
+  else if (!possible) b.classList.remove("pret");
+  b.disabled = !possible;
+  b.classList.toggle("ici", possible && ici && !actif);
+  b.classList.toggle("on", possible && actif);
+  b.children[1].textContent = pastille;
+  b.children[2].style.width = `${Math.round(jauge * 100)}%`;
 }
 
 let wasSpotted = false;
@@ -251,17 +285,12 @@ function onState(m) {
   if (tip) $("tip").textContent = tip;
   if (you.role === "thief") {
     running = you.running;
-    $("runBtn").classList.toggle("on", you.running);
-    $("runBtn").textContent = you.running ? "Tu cours !" : "Courir";
-    $("coinBtn").disabled = you.coins <= 0;
-    $("coinBtn").classList.toggle("on", aim === "coin");
-    $("coinBtn").textContent = aim === "coin" ? "Annuler" : `Pièce (${you.coins})`;
-    $("hideBtn").disabled = !you.canHide && !you.hidden;
-    $("hideBtn").textContent = you.hidden ? `Sortir (${you.hideLeft} s)` : "Se cacher";
-    $("bonkBtn").disabled = !you.bonkTarget;
-    $("bonkBtn").lastElementChild.textContent = you.batonCd ? `${you.batonCd} s` : "Matraque";
-    $("stealBtn").disabled = !you.canSteal && !you.stealing;
-    $("stealBar").style.width = `${Math.round(you.stealProgress * 100)}%`;
+    const vise = aim === "coin";
+    action("runBtn", { icone: "courir", possible: !you.hidden, actif: you.running });
+    action("coinBtn", { icone: vise ? "annuler" : "piece", possible: canAim(you), actif: vise, pastille: vise ? "" : you.coins, nom: vise ? "Annuler" : "Lancer une pièce" });
+    action("hideBtn", { icone: you.hidden ? "sortir" : "cacher", possible: you.canHide || you.hidden, ici: true, pastille: you.hidden ? you.hideLeft : "", nom: you.hidden ? "Sortir du placard" : "Se cacher" });
+    action("bonkBtn", { icone: "matraque", possible: !!you.bonkTarget, ici: true, pastille: you.batonCd || "" });
+    action("stealBtn", { icone: "voler", possible: you.canSteal || you.stealing, ici: true, actif: you.stealing, jauge: you.stealProgress });
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);
@@ -269,13 +298,10 @@ function onState(m) {
     if (you.knocked && !before?.knocked && navigator.vibrate) navigator.vibrate([120, 60, 300]);
     if (before && you.flashLeft > 0 && !before.flashLeft) sound.play("lampOn");
     if (before && !you.flashCd && before.flashCd) sound.play("lampReady");
-    $("powerBtn").disabled = you.powerCd > 0 || you.stunned > 0;
-    $("powerBtn").classList.toggle("on", !!aim);
-    $("powerBtn").textContent = aim ? "Annuler" : `${POWERS[you.power].name}${you.powerCd ? ` ${you.powerCd} s` : ""}`;
-    $("searchBtn").disabled = !you.canSearch || you.stunned > 0;
-    $("searchBtn").textContent = you.searchProgress ? `Fouille ${Math.round(you.searchProgress * 100)} %` : "Fouiller un placard";
-    $("flashBtn").disabled = you.flashCd > 0 || you.stunned > 0;
-    $("flashBtn").textContent = you.flashLeft > 0 ? "Allumée !" : you.flashCd > 0 ? `Lampe ${you.flashCd} s` : "Lampe";
+    const debout = !you.stunned;
+    action("flashBtn", { icone: "lampe", possible: debout && (you.flashLeft > 0 || !you.flashCd), actif: you.flashLeft > 0, pastille: you.flashLeft > 0 ? "" : you.flashCd || "" });
+    action("powerBtn", { icone: aim ? "annuler" : you.power, possible: debout && !you.powerCd, actif: !!aim, pastille: you.powerCd || "", nom: aim ? "Annuler" : POWERS[you.power].name });
+    action("searchBtn", { icone: "fouiller", possible: debout && you.canSearch, ici: true, actif: you.searchProgress > 0, jauge: you.searchProgress });
   }
 }
 
@@ -312,14 +338,17 @@ function tipFor(m, you) {
   if (you.role === "thief") {
     if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
     if (you.bonkTarget) return "Un garde à portée ! Un coup de matraque l'assomme, mais tout le monde te verra.";
+    if (you.canSteal || you.stealing) return "Garde le doigt appuyé pour voler l'œuvre.";
     if (you.spotted) return "Ils te voient ! Cours !";
     if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";
+    if (you.canHide) return "Une armoire ! Tu peux t'y cacher.";
     if (you.accomplice) return `Ton complice secret : ${you.accomplice}.`;
     return `Vole ${m.artsNeeded} œuvres, puis fuis.`;
   }
   if (you.knocked) return `BONK ! Le voleur t'a assommé. Tu te réveilles dans ${you.stunned} s.`;
   if (you.stunned) return m.smokes.length ? "Fumigène ! Tu n'y vois rien." : `La ronde commence dans ${you.stunned} s. Ton talent : ${POWERS[you.power].name}.`;
   if (you.corrupt) return "Chut… tu es corrompu. Toi seul vois le voleur : aide-le sans te trahir !";
+  if (you.canSearch) return "Une armoire ! Fouille-la.";
   if (m.alarm) return "L'alarme sonne ! Bloquez les sorties vertes.";
   return "Dessine ton chemin avec le doigt. Parlez-vous !";
 }

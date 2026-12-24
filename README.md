@@ -44,6 +44,8 @@ Le voleur est invisible à la télé, sauf quand un garde ou une caméra le voit
 | Matraque | Assomme 5 s un garde tout proche, puis 25 s de recharge. Le « BONK ! » montre le voleur à tout le monde |
 | Fumigène 💨 | Automatique : évite une capture. Il en a davantage quand il y a plus de gardes |
 
+Sur les téléphones, les actions sont des icônes : grises quand elles sont impossibles, dorées quand elles sont disponibles, vertes et battantes quand elles sont possibles à cet endroit, bleues quand elles sont en cours.
+
 Chaque garde a une lampe, peut fouiller les placards, et reçoit un talent :
 
 - **Vidéo** : allume une caméra 3 s.
