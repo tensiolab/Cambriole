@@ -45,6 +45,7 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     musée: pct(wins, rs.filter((r) => r.mapId === "musee")),
     château: pct(wins, rs.filter((r) => r.mapId === "chateau")),
     banque: pct(wins, rs.filter((r) => r.mapId === "banque")),
+    verrous: avg((r) => r.vault, rs.filter((r) => r.mapId === "banque")).toFixed(1),
     "coffre ouvert": pct((r) => r.vault >= CONFIG.vaultLocks, rs.filter((r) => r.mapId === "banque")),
     vedette: pct((r) => r.star, rs.filter((r) => r.mapId === "banque")),
     aube: pct((r) => r.reason === "dawn"),

@@ -346,23 +346,24 @@ function peindre(map, s, trait, nuit, vitres) {
   });
 
   // Contours
+  const plein = (x, y) => mur(x, y) && !estColonne(map, x, y);
   cases((x, y) => {
     if (estColonne(map, x, y)) return;
-    if (!mur(x, y)) {
-      if (y > 0 && mur(x, y - 1)) ligne([[x, y], [x + 1, y]]);
-      if (y + 1 < map.h && mur(x, y + 1)) ligne([[x, y + 1], [x + 1, y + 1]]);
-      if (x > 0 && mur(x - 1, y)) ligne([[x, y], [x, y + 1]]);
-      if (x + 1 < map.w && mur(x + 1, y)) ligne([[x + 1, y], [x + 1, y + 1]]);
+    if (!plein(x, y)) {
+      if (y > 0 && plein(x, y - 1)) ligne([[x, y], [x + 1, y]]);
+      if (y + 1 < map.h && plein(x, y + 1)) ligne([[x, y + 1], [x + 1, y + 1]]);
+      if (x > 0 && plein(x - 1, y)) ligne([[x, y], [x, y + 1]]);
+      if (x + 1 < map.w && plein(x + 1, y)) ligne([[x + 1, y], [x + 1, y + 1]]);
     } else {
       if (face(x, y)) {
         ligne([[x, y + 1 - FACE], [x + 1, y + 1 - FACE]]);
         for (const [vx, cote] of [[x - 1, 0], [x + 1, 1]])
-          if (mur(vx, y) && !face(vx, y)) ligne([[x + cote, y + 1 - FACE], [x + cote, y + 1]]);
+          if (plein(vx, y) && !face(vx, y)) ligne([[x + cote, y + 1 - FACE], [x + cote, y + 1]]);
       }
       // Arête éclairée du dessus des murs
       const bas = face(x, y) ? y + 1 - FACE : y + 1;
-      if (y > 0 && !mur(x, y - 1)) ligne([[x, y + 0.07], [x + 1, y + 0.07]], trait * 0.8, "#474a66");
-      if (x > 0 && !mur(x - 1, y)) ligne([[x + 0.07, y], [x + 0.07, bas]], trait * 0.8, "#474a66");
+      if (y > 0 && !plein(x, y - 1)) ligne([[x, y + 0.07], [x + 1, y + 0.07]], trait * 0.8, "#474a66");
+      if (x > 0 && !plein(x - 1, y)) ligne([[x + 0.07, y], [x + 0.07, bas]], trait * 0.8, "#474a66");
     }
   });
   g.strokeStyle = ENCRE;
@@ -805,7 +806,7 @@ export function createRenderer(canvas) {
       scene.push({ y: map.vault.y + map.vault.h - 0.02, f: () => porteCoffre(map.vault, state.vault, trait, now, sombre) });
       const age = (now - clac.at) / 1000;
       if (age < 1.6) alertes.push(() => {
-        const k = Math.max(1, (22 * dpr) / s) * Math.min(1, 0.5 + age * 6), x = map.vault.x + 0.5, y = map.vault.y - 0.6;
+        const k = Math.max(1, (22 * dpr) / s) * Math.min(1, 0.5 + age * 6), x = map.vault.x + 0.5, y = map.vault.y - 2.4;
         ctx.globalAlpha = Math.min(1, (1.6 - age) * 3);
         eclat(x, y, 2.3 * k, 1.05 * k, "#ff5a4a", trait * 1.5);
         contourTexte(coffreOuvert(state) ? "OUVERT !" : "CLAC !", x, y + 0.3 * k, 0.85 * k, "#ffe14d");

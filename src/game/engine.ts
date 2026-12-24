@@ -84,8 +84,8 @@ export const CONFIG = {
 
   // Coffre-fort : plusieurs verrous. Chacun fait du bruit en cédant, et reste ouvert si le voleur s'enfuit.
   vaultLocks: 3,
-  vaultLockSeconds: 3,
-  vaultRange: 1.5,
+  vaultLockSeconds: 2,
+  vaultRange: 1.8,
 
   alarmSeconds: 45, // temps restant au plus quand l'alarme sonne
   // Manche d'essai : courte, sans points ni capture, avec des actions qui se rechargent vite

@@ -209,7 +209,7 @@ connect(`/ws/${code}?role=tv`, (m) => {
     sound.mood(mood);
     $("timer").textContent = fmt(m.timeLeft);
     const n = m.arts.filter((a) => a.stolen).length;
-    $("stolen").textContent = m.alarm ? "Alarme ! Deux sorties sont ouvertes" : `Œuvres volées : ${n}/${m.artsNeeded}`;
+    $("stolen").textContent = m.alarm ? "Alarme ! Deux sorties sont ouvertes" : `${map.vault ? "Butin volé" : "Œuvres volées"} : ${n}/${m.artsNeeded}`;
     $("game").classList.toggle("alarm", m.alarm);
   } else if (m.t === "end" && m.practice) {
     endTimer = setTimeout(endReplay, 2500);

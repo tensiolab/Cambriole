@@ -325,7 +325,7 @@ function onState(m) {
     action("coinBtn", { icone: vise ? "annuler" : "piece", possible: canAim(you), actif: vise, pastille: vise ? "" : you.coins, nom: vise ? "Annuler" : "Lancer une pièce" });
     action("hideBtn", { icone: you.hidden ? "sortir" : "cacher", possible: you.canHide || you.hidden, ici: true, pastille: you.hidden ? you.hideLeft : "", nom: you.hidden ? "Sortir du placard" : "Se cacher" });
     action("bonkBtn", { icone: "matraque", possible: !!you.bonkTarget, ici: true, pastille: you.batonCd || "" });
-    action("stealBtn", { icone: you.canCrack ? "coffre" : "voler", objet: you.canCrack ? "" : imageOeuvre(oeuvreProche(m), map), possible: you.canSteal || you.canCrack || you.stealing, ici: true, actif: you.stealing, jauge: you.stealProgress });
+    action("stealBtn", { icone: you.canCrack ? "coffre" : "voler", objet: you.canCrack ? "" : imageOeuvre(oeuvreProche(m), map), possible: you.canSteal || you.canCrack || you.stealing, ici: true, actif: you.stealing, jauge: you.stealProgress, nom: you.canCrack ? "Coffre" : "Voler" });
     if (you.spotted && !wasSpotted && navigator.vibrate) navigator.vibrate(200);
     wasSpotted = you.spotted;
     $("spotted").classList.toggle("on", you.spotted);
@@ -375,7 +375,7 @@ function tipFor(m, you) {
     if (you.hidden) return "Personne ne te voit. Un garde peut fouiller ce placard.";
     if (m.thief.lit) return "Tu es dans la lumière ! Sors-en avant que le cadran rouge soit plein !";
     if (you.bonkTarget) return "Un garde à portée ! Un coup de matraque l'assomme, mais tout le monde te verra.";
-    if (you.canCrack) return `Coffre-fort : verrou ${m.vault.opened + 1} sur ${m.vault.locks}. Garde le doigt appuyé. Chaque verrou claque, mais reste ouvert si tu t'enfuis.`;
+    if (you.canCrack) return `Verrou ${m.vault.opened + 1} sur ${m.vault.locks} : garde le doigt appuyé. Attention, ça claque !`;
     if (you.canSteal || you.stealing) return oeuvreProche(m) === m.star ? "L'œuvre vedette, double points ! Garde le doigt appuyé." : "Garde le doigt appuyé pour voler l'œuvre.";
     if (you.spotted) return "Ils te voient ! Cours !";
     if (m.alarm) return "L'alarme sonne ! Cours vers une sortie verte.";

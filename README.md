@@ -63,7 +63,8 @@ Quand chacun a joué le voleur une fois, la télé affiche le **podium** et les 
 Avant chaque manche, l'hôte (★) choisit le lieu sur son téléphone, ou laisse le hasard décider :
 
 - **Musée des Beaux-Arts** ;
-- **Château de Rochenoire** : derrière deux tapisseries rouges, des passages secrets que seul le voleur peut prendre. Un garde posté juste devant peut l'y attraper.
+- **Château de Rochenoire** : derrière deux tapisseries rouges, des passages secrets que seul le voleur peut prendre. Un garde posté juste devant peut l'y attraper ;
+- **Banque Beaumarchais** : le diamant, toujours en vedette, est dans la salle des coffres. Sa porte a trois verrous, 2 s chacun. Chaque verrou claque à la télé quand il cède, et reste ouvert même si le voleur s'enfuit.
 
 Il peut aussi lancer une **manche d'essai** de 30 secondes : boutons légendés, voleur visible, recharges rapides, et rien ne compte.
 
@@ -114,13 +115,14 @@ Le décor (parquet, marbre dans la plus grande salle, boiseries, fenêtres, clai
 Dans `src/game/maps.ts`, ajoute une entrée à `MAPS` : `#` mur, `.` sol, `A` œuvre,
 `E` sorties (sur un bord), `T` départs possibles du voleur, `G` départs des gardes,
 `D` passage à grille, `C` placard, `V` caméra (`C` et `V` toujours avec un mur juste au-dessus),
-`P` passage secret (dans un mur horizontal). Il faut aussi sa vignette, `public/images/carte-<id>.webp`.
+`P` passage secret (dans un mur horizontal), `F` porte de coffre-fort (dans un mur horizontal, épais d'une ou deux cases : l'œuvre enfermée derrière devient la vedette). Il faut aussi sa vignette, `public/images/carte-<id>.webp`.
 Sans rien d'autre, elle prend l'habillage du musée ; `THEMES`, dans `public/render.js`, lui en donne un autre (sols, murs, portes, trésors).
 `npm test` vérifie que toutes les cases sont accessibles.
 
 ## Simulations
 
 `npm run sim -- 100` fait jouer 100 manches par nombre de joueurs et affiche qui gagne.
+`CARTE=banque npm run sim -- 80` ne joue que sur une carte.
 `npm run sim -- 50 guardSpeed=3,coins=3 court` essaie d'autres réglages de `CONFIG`.
 
 Chaque joueur simulé décide seulement avec ce que son téléphone et la télé affichent (`sim/perception.ts`),
