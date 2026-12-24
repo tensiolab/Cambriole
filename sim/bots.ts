@@ -26,6 +26,11 @@ class Atlas {
     this.open = Array.from({ length: this.n }, (_, i) => m.rows[Math.floor(i / m.w)][i % m.w] !== "#");
     if (!thief) for (const p of m.passages) this.open[p.y * m.w + p.x] = false;
   }
+  /** La porte du coffre s'est ouverte à l'écran. */
+  follow(p: Percept) {
+    const v = this.m.vault;
+    if (v && p.vault && p.vault.opened >= p.vault.locks) for (let k = 0; k < v.h; k++) this.open[(v.y + k) * this.m.w + v.x] = true;
+  }
   i(p: Pt) { return Math.floor(p.y) * this.m.w + Math.floor(p.x); }
   pt(i: number): Pt { return { x: (i % this.m.w) + 0.5, y: Math.floor(i / this.m.w) + 0.5 }; }
   near(i: number) {
@@ -96,6 +101,7 @@ export class ThiefBot implements Bot {
     if (p.now < this.next || !p.thief) return;
     this.next = p.now + 0.35 + (1 - this.h.skill) * 0.4 * this.rng();
     const A = this.atlas, me = p.thief, you = p.you;
+    A.follow(p);
     // Le complice n'est pas une menace.
     const foes = p.guards.filter((g) => !this.isFriend(g.id, p));
     const reach = A.flood(me);
@@ -125,7 +131,7 @@ export class ThiefBot implements Bot {
     if (you.stealing) {
       if (nearest > 3.2 && !hunted) return; // il finit son vol
       send({ t: "stealStop" });
-    } else if (you.canSteal && !hunted && nearest > 5) { send({ t: "stealStart" }); return; }
+    } else if ((you.canSteal || (you.canCrack && this.wantsVault(p))) && !hunted && nearest > 5) { send({ t: "stealStart" }); return; }
 
     // Danger d'une case : proximité des gardes, surtout devant eux ; ce qu'ils annoncent à voix haute compte.
     const lock = new Set(p.locks.map((l) => A.i(mid(l))));
@@ -204,6 +210,13 @@ export class ThiefBot implements Bot {
         // L'œuvre vedette vaut un détour
         c: (a === p.arts[p.star] ? -8 : 0) + f.d[A.i(mid(a))] + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, mid(a))) * 3, 0) - (this.goal && dist(this.goal, mid(a)) < 1 ? 5 : 0),
       }));
+      // Un butin enfermé : il faut d'abord ouvrir la porte, et le détour coûte du temps
+      const v = A.m.vault, shut = v && p.vault && p.vault.opened < p.vault.locks;
+      goals = goals.filter((g) => Number.isFinite(g.c));
+      if (v && shut && this.wantsVault(p)) {
+        const door = { x: v.x + 0.5, y: v.y + v.h + 0.5 };
+        goals.push({ p: door, c: f.d[A.i(door)] + 6 * (p.vault!.locks - p.vault!.opened) - 14 + foes.reduce((c, g) => c + Math.max(0, 7 - dist(g, door)) * 3, 0) - (this.goal && dist(this.goal, door) < 1 ? 5 : 0) });
+      }
       // Il ne court, donc ne fait de bruit, que pressé par le temps ou très loin de tous.
       const left = p.arts.filter((a) => a.stolen).length;
       this.setRun(nearest > 20 || p.timeLeft < (3 - left) * 28, send);
@@ -216,6 +229,8 @@ export class ThiefBot implements Bot {
     if (line.length) send({ t: "path", pts: finger(line, this.rng) });
   }
 
+  /** Le gros coup, s'il reste du temps. */
+  private wantsVault(p: Percept) { return p.timeLeft > 70 && !p.arts[p.star].stolen; }
   /** 1 quand le garde tourne le dos à ce point, -1 quand il le regarde. */
   private back(g: Percept["guards"][0], q: Pt) { return -(g.fx * (q.x - g.x) + g.fy * (q.y - g.y)) / (dist(g, q) || 1); }
   private isFriend(id: string, p: Percept) { return p.you.accomplice === id; }
@@ -245,6 +260,8 @@ export class GuardBot implements Bot {
     if (p.now < this.next) return;
     this.next = p.now + 0.45 + (1 - this.h.skill) * 0.5 * this.rng();
     const A = this.atlas;
+    A.follow(p);
+    this.watchVault(p);
     const me = p.guards.find((g) => g.id === this.id)!;
     if (p.you.corrupt) return this.betray(p, me, send, say);
     this.update(p);
@@ -370,6 +387,20 @@ export class GuardBot implements Bot {
     for (let i = 0; i < A.n; i++) if (A.open[i]) b[i] = (b[i] / (sum || 1)) * 300 + 0.02;
   }
   private known = new Set<number>();
+
+  /** Un verrou du coffre claque : le voleur est devant la porte. */
+  private locksSeen = 0;
+  private watchVault(p: Percept) {
+    const v = this.atlas.m.vault;
+    if (!v || !p.vault || p.vault.opened <= this.locksSeen) return;
+    this.locksSeen = p.vault.opened;
+    this.noiseSeen = p.now;
+    const door = { x: v.x + 0.5, y: v.y + v.h + 0.5 };
+    for (let i = 0; i < this.atlas.n; i++) {
+      this.belief[i] *= 0.2;
+      if (this.atlas.open[i] && dist(this.atlas.pt(i), door) < 3) this.belief[i] += 60;
+    }
+  }
 
   private cutOff(p: Percept, rank: number): Pt {
     const A = this.atlas;

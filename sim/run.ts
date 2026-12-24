@@ -15,6 +15,9 @@ for (const kv of tweaks.split(",").filter(Boolean)) {
   (CONFIG as any)[k] = Number(v);
 }
 
+/** Une seule carte, par exemple : CARTE=banque npm run sim -- 100 */
+const carte = MAPS.findIndex((m) => m.id === process.env.CARTE);
+
 const CASES: [string, Partial<Setup> & { players: number }][] = [2, 3, 4, 5, 6, 7, 8].map((n) => [`${n} joueurs`, { players: n }]);
 if (mode !== "court") CASES.push(
   ["4 j., voleur sans pièce", { players: 4, thief: { ...FULL, coin: false } }],
@@ -31,7 +34,7 @@ if (mode !== "court") CASES.push(
 
 function batch(label: string, o: Partial<Setup> & { players: number }) {
   const rs: ReturnType<typeof playRound>[] = [];
-  for (let i = 0; i < N; i++) rs.push(playRound({ seed: 1000 + i, map: i % MAPS.length, thief: FULL, guards: FULL, ...o }));
+  for (let i = 0; i < N; i++) rs.push(playRound({ seed: 1000 + i, map: carte < 0 ? i % MAPS.length : carte, thief: FULL, guards: FULL, ...o }));
   type R = (typeof rs)[0];
   const avg = (f: (r: R) => number, l = rs) => l.reduce((a, r) => a + f(r), 0) / (l.length || 1);
   const pct = (f: (r: R) => boolean, l = rs) => `${Math.round(100 * avg((r) => (f(r) ? 1 : 0), l))} %`;
@@ -41,6 +44,10 @@ function batch(label: string, o: Partial<Setup> & { players: number }) {
     "voleur gagne": pct(wins),
     musée: pct(wins, rs.filter((r) => r.mapId === "musee")),
     château: pct(wins, rs.filter((r) => r.mapId === "chateau")),
+    banque: pct(wins, rs.filter((r) => r.mapId === "banque")),
+    verrous: avg((r) => r.vault, rs.filter((r) => r.mapId === "banque")).toFixed(1),
+    "coffre ouvert": pct((r) => r.vault >= CONFIG.vaultLocks, rs.filter((r) => r.mapId === "banque")),
+    vedette: pct((r) => r.star, rs.filter((r) => r.mapId === "banque")),
     aube: pct((r) => r.reason === "dawn"),
     alarme: pct((r) => r.alarmAt >= 0),
     œuvres: avg((r) => r.stolen).toFixed(1),

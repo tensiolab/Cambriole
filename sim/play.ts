@@ -79,7 +79,7 @@ export function playRound(o: Setup) {
     if ((t.smokesLeft < smokes || g.lastResult?.reason === "caught") && !near && !t.hidden) stats.byLight++;
   }
   stats.foundInCloset = wasHidden && g.lastResult!.reason === "caught";
-  return { ...g.lastResult!, ...stats, seconds: now };
+  return { ...g.lastResult!, ...stats, vault: g.vaultOpened, seconds: now };
 }
 
 export { CONFIG };

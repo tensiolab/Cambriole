@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONFIG, Game } from "../src/game/engine";
-import { MAPS, parseMap, isWalkable } from "../src/game/maps";
+import { MAPS, openVault, parseMap, isWalkable } from "../src/game/maps";
 import { findPath } from "../src/game/path";
 
 function run(g: Game, seconds: number, step = 0.1) {
@@ -20,7 +20,7 @@ function setup(mapIndex = 0) {
 
 test("toutes les cases praticables de chaque carte sont reliées", () => {
   for (const def of MAPS) {
-    const m = parseMap(def);
+    const m = openVault(parseMap(def));
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++) {
         if (!isWalkable(m, x, y)) continue;
@@ -469,4 +469,45 @@ test("la manche d'essai dure 30 s, montre le voleur, et ne laisse aucune trace",
   run(g, 2);
   assert.equal(g.phase, "lobby");
   assert.equal(JSON.stringify([g.round, [...g.records], g.lastResult, g.nextThief()?.id]), before);
+});
+
+test("le coffre-fort s'ouvre verrou par verrou, garde les verrous ouverts, et enferme la vedette", () => {
+  const g = setup(MAPS.findIndex((m) => m.id === "banque"));
+  const v = g.map!.vault!, thief = g.actors.get("thief-1")!, guard = g.actors.get("guard-1")!;
+  const front = { x: v.x + 0.5, y: v.y + v.h + 0.5 }, inside = { x: v.x + 0.5, y: v.y - 0.5 };
+  const away = () => Object.assign(guard, { x: 2.5, y: 1.5, path: [] });
+  const star = g.arts[g.star];
+  assert.equal(findPath(g.map!, g.map!.thiefSpawns[0], star), null);
+  // Personne ne voit ni ne vole à travers la porte
+  Object.assign(guard, { ...inside, fx: 0, fy: 1, flashLeft: 9 });
+  Object.assign(thief, front);
+  g.tick(0.1);
+  assert.equal(g.publicState().thief, null);
+  away();
+  assert.ok(g.viewFor("thief-1").you!.canCrack);
+  assert.equal(g.viewFor("guard-1").you!.canCrack, false);
+  g.command("thief-1", { t: "stealStart" });
+  run(g, CONFIG.vaultLockSeconds + 0.3);
+  assert.equal(g.publicState().vault!.opened, 1);
+  // Il s'enfuit : le verrou reste ouvert, le suivant repart de zéro
+  g.command("thief-1", { t: "path", pts: [front.x + 3, front.y + 1] });
+  run(g, 5);
+  assert.equal(g.publicState().vault!.opened, 1);
+  Object.assign(thief, { ...front, path: [] });
+  g.command("thief-1", { t: "stealStart" });
+  run(g, (CONFIG.vaultLocks - 1) * CONFIG.vaultLockSeconds - 0.5);
+  assert.equal(g.publicState().vault!.opened, CONFIG.vaultLocks - 1);
+  run(g, 1);
+  assert.equal(g.publicState().vault!.opened, CONFIG.vaultLocks);
+  assert.equal(thief.stealing, false);
+  assert.ok(!g.viewFor("thief-1").you!.canCrack);
+  assert.ok(findPath(g.map!, { x: v.x, y: v.y + v.h }, star));
+  assert.equal(g.film!.events.filter((e) => e.k === "vault").length, CONFIG.vaultLocks);
+  // La manche suivante, la porte est refermée
+  g.timeLeft = 0.05;
+  run(g, 1);
+  g.setMap(g.hostId!, "banque");
+  g.start(g.hostId!);
+  assert.equal(g.publicState().vault!.opened, 0);
+  assert.equal(findPath(g.map!, g.map!.thiefSpawns[0], g.arts[g.star]), null);
 });
