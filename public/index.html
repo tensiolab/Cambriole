@@ -33,12 +33,18 @@
   /* Choix du lieu : une vignette du plan par carte */
   #lieux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 10px; }
   #lieux button { min-width: 0; padding: 0; font: 1rem/1.1 "Patrick Hand", "Comic Sans MS", sans-serif; background: var(--creme); overflow: hidden; display: flex; flex-direction: column; align-items: stretch; box-shadow: 0 3px 0 var(--encre); }
-  #lieux button[aria-pressed="true"] { background: #63d471; box-shadow: 0 3px 0 var(--encre), 0 0 0 4px #63d471; }
+  #lieux button[aria-pressed="true"] { background: #63d471; box-shadow: 0 0 0 4px #63d471; }
   #lieux .vignette { width: 100%; height: 66px; flex: none; background: #1b1c2a center / cover; border-bottom: 2px solid var(--encre); color: var(--or); font: 2.6rem/1 "Rakkas", Georgia, serif; display: grid; place-items: center; }
   #lieux .titre { flex: 1; display: grid; place-items: center; padding: 6px 7px 5px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+  /* Au hasard : deux plans en biais, assombris */
+  #lieux .hasard { --ombre: linear-gradient(rgba(13,13,20,0.42), rgba(13,13,20,0.42)); position: relative; isolation: isolate; font-size: 3rem; text-shadow: 0 3px 0 var(--encre), 0 0 12px var(--encre); }
+  #lieux .hasard::before, #lieux .hasard::after { content: ""; position: absolute; inset: 0; z-index: -1; background: center / cover; }
+  #lieux .hasard::before { background-image: var(--ombre), url("/images/carte-musee.webp"); clip-path: polygon(0 0, 52% 0, 38% 100%, 0 100%); }
+  #lieux .hasard::after { background-image: var(--ombre), url("/images/carte-banque.webp"); clip-path: polygon(53% 0, 100% 0, 100% 100%, 39% 100%); }
   /* Dès cinq joueurs, deux rangées plus petites pour garder les lieux et les boutons à l'écran */
   #lobby .players:has(li:nth-child(5)) .figurine { height: 62px; }
   #practiceBtn { background: var(--creme); font-size: 1.1rem; padding: 10px 12px 8px; }
+  #lancer { display: grid; gap: 10px; }
   #lobbyResult .result { display: flex; align-items: center; gap: 14px; }
   #lobbyResult .figurine { height: 96px; }
 
@@ -109,6 +115,24 @@
     #join p { font-size: 0.95rem; }
     #join > :not(h1) { grid-column: 2; }
   }
+  @media (min-width: 600px) and (orientation: portrait) { #lieux .vignette { height: auto; aspect-ratio: 33 / 19; } }
+  /* Ordinateur : salon centré, plans entiers et titres d'album */
+  @media (min-width: 900px) and (min-height: 560px) {
+    #lobby { padding-inline: max(24px, calc((100vw - max(880px, min(1500px, 150vh))) / 2)); background-size: auto, cover; background-position: 0 0, center; }
+    #lobby .players { justify-content: center; gap: 14px 34px; }
+    #lobby .players li { width: auto; min-width: 74px; }
+    #lobby .players:has(li:nth-child(5)) .figurine { height: 104px; }
+    #lobbyHint { text-align: center; }
+    #lieux { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+    #lieux button { font: 1.2rem/1.1 "Rakkas", Georgia, serif; border-radius: 6px; cursor: pointer; box-shadow: 0 6px 0 var(--encre), 0 12px 22px rgba(0,0,0,0.45); transition: transform 0.15s, box-shadow 0.15s; }
+    #lieux button:hover { transform: translateY(-5px); box-shadow: 0 11px 0 var(--encre), 0 20px 28px rgba(0,0,0,0.5); }
+    #lieux button[aria-pressed="true"] { box-shadow: 0 0 0 5px #63d471, 0 8px 0 5px var(--encre), 0 14px 24px rgba(0,0,0,0.45); }
+    #lieux .vignette { height: auto; aspect-ratio: 33 / 19; border-bottom-width: 3px; }
+    #lieux .hasard { font-size: 5.4rem; }
+    #lieux .titre { padding: 10px 8px 7px; }
+    #lancer { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 18px; }
+    #lancer button { cursor: pointer; }
+  }
   #spotted { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px var(--orange); opacity: 0; transition: opacity 0.15s; }
   #spotted.on { opacity: 1; }
 </style>
@@ -139,8 +163,10 @@
     <div id="lieuRow" class="hidden"><label>Lieu de la prochaine manche</label><div id="lieux"></div></div>
     <label id="corruptRow" class="check hidden"><input type="checkbox" id="corruptBox"><span>Un garde corrompu aide le voleur en secret</span></label>
     <div style="flex:1"></div>
-    <button id="practiceBtn" class="hidden">Essayer les boutons (30 s)</button>
-    <button id="startBtn" class="hidden">Lancer la partie</button>
+    <div id="lancer">
+      <button id="practiceBtn" class="hidden">Essayer les boutons (30 s)</button>
+      <button id="startBtn" class="hidden">Lancer la partie</button>
+    </div>
   </section>
 
   <!-- En partie -->
@@ -244,7 +270,7 @@ function onLobby(m) {
     const b = document.createElement("button"), v = document.createElement("span");
     v.className = "vignette";
     if (id) v.style.backgroundImage = `url("/images/carte-${id}.webp")`;
-    else v.textContent = "?";
+    else v.classList.add("hasard"), v.textContent = "?";
     const titre = document.createElement("span");
     titre.className = "titre";
     titre.textContent = name;
