@@ -13,7 +13,8 @@
     position: fixed; inset: 0; display: grid; grid-template: auto auto 1fr / 1fr 42vh; column-gap: 3vw; padding: 3vh 2.5vw 0;
     background: linear-gradient(0deg, rgba(13,13,20,0.85), rgba(13,13,20,0) 34%), url("/images/titre.webp") center / cover;
   }
-  #lobby h1 { font-size: 16vh; margin-top: 1vh; }
+  #lobby h1 { line-height: 0; }
+  #lobby .logo { height: 27vh; }
   #inviter { grid-area: 1 / 2 / 4 / 3; display: flex; flex-direction: column; align-items: center; gap: 1.5vh; }
   /* Le code QR prend la place de la toile */
   .cadre { position: relative; height: 41vh; aspect-ratio: 390 / 381; background: url("/images/oeuvre-3.webp") center / 100% 100%; filter: drop-shadow(1.2vh 1.6vh 0 rgba(13,13,20,0.6)); }
@@ -79,7 +80,7 @@
 </head>
 <body>
   <section id="lobby">
-    <h1><span class="brand">Cambriole</span></h1>
+    <h1><img class="logo" src="/images/logo.svg" alt="Cambriole"></h1>
     <div id="textes">
       <p class="cartouche" id="hint">En attente de joueurs…</p>
       <div id="lastResult"></div>
